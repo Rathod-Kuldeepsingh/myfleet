@@ -1,0 +1,46 @@
+from datetime import datetime
+from typing import Optional
+from uuid import UUID
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class InvoiceBase(BaseModel):
+    invoice_number: str = Field(..., min_length=1, max_length=64)
+    invoice_date: datetime
+    customer_name: str = Field(..., min_length=1, max_length=255)
+    customer_address: str = Field(default="")
+    guest_name: Optional[str] = Field(default=None, max_length=255)
+    vehicle_id: Optional[UUID] = None
+    vehicle_number: str = Field(..., min_length=1, max_length=64)
+    vehicle_type: str = Field(default="Sedan", max_length=64)
+    start_datetime: datetime
+    end_datetime: datetime
+    total_km: float = Field(default=0.0, ge=0)
+    per_km_rate: float = Field(default=0.0, ge=0)
+    per_hour_rate: float = Field(default=0.0, ge=0)
+    extra_km: float = Field(default=0.0, ge=0)
+    toll_and_tax: float = Field(default=0.0, ge=0)
+    additional_charges: float = Field(default=0.0, ge=0)
+    total_amount: float = Field(..., ge=0)
+    payment_status: str = Field(default="Pending", max_length=32)
+    payment_method: str = Field(default="Cash", max_length=64)
+    pdf_size_bytes: int = Field(default=0, ge=0)
+    cloud_pdf_path: Optional[str] = None
+    is_deleted: bool = False
+
+
+class InvoiceUpsert(InvoiceBase):
+    id: UUID
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+
+class InvoiceResponse(InvoiceBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    vehicle_id: Optional[str] = None
+    archived_in_id: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime

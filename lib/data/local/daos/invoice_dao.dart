@@ -1,0 +1,234 @@
+import 'dart:convert';
+import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
+import '../../../domain/entities/invoice.dart';
+import '../../../domain/entities/vehicle.dart';
+import '../database_helper.dart';
+
+class InvoiceDao {
+  final DatabaseHelper _dbHelper;
+  final Uuid _uuid = const Uuid();
+
+  InvoiceDao(this._dbHelper);
+
+  Future<List<Invoice>> getInvoices(
+    String userId, {
+    String? searchQuery,
+    String? paymentStatus,
+    String? vehicleId,
+    DateTime? startDate,
+    DateTime? endDate,
+  }) async {
+    final db = await _dbHelper.database;
+    final whereParts = <String>['user_id = ?', 'is_deleted = 0'];
+    final args = <dynamic>[userId];
+
+    if (paymentStatus != null && paymentStatus.isNotEmpty && paymentStatus != 'All') {
+      whereParts.add('payment_status = ?');
+      args.add(paymentStatus);
+    }
+    if (vehicleId != null && vehicleId.isNotEmpty) {
+      whereParts.add('vehicle_id = ?');
+      args.add(vehicleId);
+    }
+    if (startDate != null) {
+      whereParts.add('invoice_date >= ?');
+      args.add(startDate.toIso8601String());
+    }
+    if (endDate != null) {
+      whereParts.add('invoice_date <= ?');
+      args.add(endDate.toIso8601String());
+    }
+    if (searchQuery != null && searchQuery.trim().isNotEmpty) {
+      final q = '%${searchQuery.trim()}%';
+      whereParts.add(
+        '(invoice_number LIKE ? OR customer_name LIKE ? OR vehicle_number LIKE ? OR guest_name LIKE ?)',
+      );
+      args.addAll([q, q, q, q]);
+    }
+
+    final rows = await db.query(
+      'invoices',
+      where: whereParts.join(' AND '),
+      whereArgs: args,
+      orderBy: 'invoice_date DESC, created_at DESC',
+    );
+    return rows.map(Invoice.fromMap).toList();
+  }
+
+  Future<Invoice?> getInvoiceById(String userId, String invoiceId) async {
+    final db = await _dbHelper.database;
+    final rows = await db.query(
+      'invoices',
+      where: 'user_id = ? AND id = ? AND is_deleted = 0',
+      whereArgs: [userId, invoiceId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return Invoice.fromMap(rows.first);
+  }
+
+  Future<String> generateNextInvoiceNumber(String userId) async {
+    final db = await _dbHelper.database;
+    final now = DateTime.now();
+    final prefix = 'QB-${now.year}${now.month.toString().padLeft(2, '0')}-';
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ? AND invoice_number LIKE ?',
+      [userId, '$prefix%'],
+    );
+    final count = (rows.first['cnt'] as int?) ?? 0;
+    return '$prefix${(count + 1).toString().padLeft(4, '0')}';
+  }
+
+  Future<void> upsertInvoiceWithSync(Invoice invoice, {bool enqueuePdfUpload = false}) async {
+    await _dbHelper.runInTransaction((txn) async {
+      await txn.insert(
+        'invoices',
+        invoice.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await _enqueueSync(
+        txn,
+        userId: invoice.userId,
+        entityType: 'invoice',
+        entityId: invoice.id,
+        operation: 'upsert',
+        payload: invoice.toApiJson(),
+      );
+      if (enqueuePdfUpload && invoice.pdfPath != null && invoice.pdfPath!.isNotEmpty) {
+        await _enqueueSync(
+          txn,
+          userId: invoice.userId,
+          entityType: 'pdf',
+          entityId: invoice.id,
+          operation: 'upload_pdf',
+          payload: {
+            'invoice_id': invoice.id,
+            'pdf_path': invoice.pdfPath,
+            'invoice_number': invoice.invoiceNumber,
+          },
+        );
+      }
+    });
+  }
+
+  Future<void> updatePdfMetadata({
+    required String userId,
+    required String invoiceId,
+    required String pdfPath,
+    required int pdfSizeBytes,
+    String? cloudPdfPath,
+    SyncState? syncStatus,
+  }) async {
+    final db = await _dbHelper.database;
+    final updates = <String, dynamic>{
+      'pdf_path': pdfPath,
+      'pdf_size_bytes': pdfSizeBytes,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    };
+    if (cloudPdfPath != null) updates['cloud_pdf_path'] = cloudPdfPath;
+    if (syncStatus != null) updates['sync_status'] = syncStatus.label;
+
+    await db.update(
+      'invoices',
+      updates,
+      where: 'user_id = ? AND id = ?',
+      whereArgs: [userId, invoiceId],
+    );
+  }
+
+  Future<void> updateSyncStatus(
+    String userId,
+    String invoiceId,
+    SyncState state, {
+    String? cloudPdfPath,
+  }) async {
+    final db = await _dbHelper.database;
+    final updates = <String, dynamic>{'sync_status': state.label};
+    if (cloudPdfPath != null) updates['cloud_pdf_path'] = cloudPdfPath;
+    await db.update(
+      'invoices',
+      updates,
+      where: 'user_id = ? AND id = ?',
+      whereArgs: [userId, invoiceId],
+    );
+  }
+
+  Future<void> softDeleteInvoiceWithSync(String userId, String invoiceId) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _dbHelper.runInTransaction((txn) async {
+      await txn.update(
+        'invoices',
+        {
+          'is_deleted': 1,
+          'sync_status': SyncState.pending.label,
+          'updated_at': now,
+        },
+        where: 'user_id = ? AND id = ?',
+        whereArgs: [userId, invoiceId],
+      );
+      await _enqueueSync(
+        txn,
+        userId: userId,
+        entityType: 'invoice',
+        entityId: invoiceId,
+        operation: 'delete',
+        payload: {'id': invoiceId, 'is_deleted': true, 'updated_at': now},
+      );
+    });
+  }
+
+  Future<bool> restoreFromCloud(Invoice invoice, {bool overwriteConflicts = false}) async {
+    final db = await _dbHelper.database;
+    final existing = await db.query(
+      'invoices',
+      where: 'user_id = ? AND id = ?',
+      whereArgs: [invoice.userId, invoice.id],
+      limit: 1,
+    );
+    if (existing.isNotEmpty && !overwriteConflicts) {
+      final localUpdated = DateTime.parse(existing.first['updated_at'] as String);
+      if (!invoice.updatedAt.isAfter(localUpdated)) {
+        // Keep existing local pdfPath if cloud restore is only bringing back PDF path
+        return false;
+      }
+    }
+    final existingPdfPath =
+        existing.isNotEmpty ? existing.first['pdf_path'] as String? : null;
+    await db.insert(
+      'invoices',
+      invoice
+          .copyWith(
+            pdfPath: invoice.pdfPath ?? existingPdfPath,
+            syncStatus: SyncState.synced,
+          )
+          .toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return true;
+  }
+
+  Future<void> _enqueueSync(
+    Transaction txn, {
+    required String userId,
+    required String entityType,
+    required String entityId,
+    required String operation,
+    required Map<String, dynamic> payload,
+  }) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await txn.insert('sync_queue', {
+      'id': _uuid.v4(),
+      'user_id': userId,
+      'entity_type': entityType,
+      'entity_id': entityId,
+      'operation': operation,
+      'payload_json': jsonEncode(payload),
+      'status': SyncState.pending.label,
+      'retry_count': 0,
+      'last_error': null,
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+}
