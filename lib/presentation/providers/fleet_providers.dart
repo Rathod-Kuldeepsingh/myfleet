@@ -46,8 +46,9 @@ class VehiclesNotifier extends AsyncNotifier<List<Vehicle>> {
   }
 
   Future<void> deleteVehicle(String userId, String vehicleId) async {
-    await ref.read(vehicleDaoProvider).softDeleteVehicleWithSync(userId, vehicleId);
+    await ref.read(vehicleDaoProvider).deleteVehicleWithSync(userId, vehicleId);
     ref.invalidateSelf();
+    ref.invalidate(syncStatusProvider);
     unawaited(_triggerSync(userId));
   }
 
@@ -129,8 +130,17 @@ class InvoicesNotifier extends AsyncNotifier<List<Invoice>> {
   }
 
   Future<void> deleteInvoice(String userId, String invoiceId) async {
-    await ref.read(invoiceDaoProvider).softDeleteInvoiceWithSync(userId, invoiceId);
+    final pdfPath = await ref
+        .read(invoiceDaoProvider)
+        .deleteInvoiceWithSync(userId, invoiceId);
+    await ref.read(pdfServiceProvider).deleteInvoicePdfFile(
+          userId,
+          invoiceId,
+          explicitPath: pdfPath,
+        );
     ref.invalidateSelf();
+    ref.invalidate(storageInfoProvider);
+    ref.invalidate(syncStatusProvider);
     unawaited(_triggerSync(userId));
   }
 
@@ -149,25 +159,31 @@ final invoicesProvider = AsyncNotifierProvider<InvoicesNotifier, List<Invoice>>(
 class ExpenseFilterState {
   final String? vehicleId;
   final String category;
-  final DateTime? month;
+  final DateTime? startDate;
+  final DateTime? endDate;
 
   const ExpenseFilterState({
     this.vehicleId,
     this.category = 'All',
-    this.month,
+    this.startDate,
+    this.endDate,
   });
+
+  bool get hasDateRange => startDate != null && endDate != null;
 
   ExpenseFilterState copyWith({
     String? vehicleId,
     bool clearVehicle = false,
     String? category,
-    DateTime? month,
-    bool clearMonth = false,
+    DateTime? startDate,
+    DateTime? endDate,
+    bool clearDateRange = false,
   }) {
     return ExpenseFilterState(
       vehicleId: clearVehicle ? null : (vehicleId ?? this.vehicleId),
       category: category ?? this.category,
-      month: clearMonth ? null : (month ?? this.month),
+      startDate: clearDateRange ? null : (startDate ?? this.startDate),
+      endDate: clearDateRange ? null : (endDate ?? this.endDate),
     );
   }
 }
@@ -184,9 +200,21 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
     final filter = ref.watch(expenseFilterProvider);
     DateTime? start;
     DateTime? end;
-    if (filter.month != null) {
-      start = DateTime(filter.month!.year, filter.month!.month, 1);
-      end = DateTime(filter.month!.year, filter.month!.month + 1, 0, 23, 59, 59);
+    if (filter.startDate != null && filter.endDate != null) {
+      start = DateTime(
+        filter.startDate!.year,
+        filter.startDate!.month,
+        filter.startDate!.day,
+      );
+      end = DateTime(
+        filter.endDate!.year,
+        filter.endDate!.month,
+        filter.endDate!.day,
+        23,
+        59,
+        59,
+        999,
+      );
     }
     return ref.read(expenseDaoProvider).getExpenses(
           user.id,
@@ -204,8 +232,9 @@ class ExpensesNotifier extends AsyncNotifier<List<Expense>> {
   }
 
   Future<void> deleteExpense(String userId, String expenseId) async {
-    await ref.read(expenseDaoProvider).softDeleteExpenseWithSync(userId, expenseId);
+    await ref.read(expenseDaoProvider).deleteExpenseWithSync(userId, expenseId);
     ref.invalidateSelf();
+    ref.invalidate(syncStatusProvider);
     unawaited(_triggerSync(userId));
   }
 

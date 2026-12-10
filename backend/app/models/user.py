@@ -15,6 +15,7 @@ class UserProfile(Base):
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False, default="Fleet Manager")
     company_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    company_address: Mapped[str | None] = mapped_column(String(512), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
     cloud_quota_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=524288000)
     auto_retention_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:myfleet/core/utils/date_filter.dart';
+import 'package:myfleet/core/utils/formatters.dart';
 import 'package:myfleet/data/local/daos/dashboard_dao.dart';
 import 'package:myfleet/data/local/daos/expense_dao.dart';
 import 'package:myfleet/data/local/daos/invoice_dao.dart';
@@ -109,6 +110,162 @@ void main() {
     expect(await syncDao.getPendingCount(userB), 1);
   });
 
+  test('InvoiceDao auto-generates sequential invoice numbers starting at 1', () async {
+    final now = DateTime.now();
+    // Legacy date-prefixed numbers (e.g. QB-202612-0001 or 2026120002) must be ignored
+    await invoiceDao.upsertInvoiceWithSync(
+      Invoice(
+        id: 'inv-legacy-1',
+        userId: userA,
+        invoiceNumber: 'QB-202612-0001',
+        invoiceDate: now,
+        customerName: 'Legacy Prefix',
+        customerAddress: 'City',
+        vehicleNumber: 'MH12AA1111',
+        vehicleType: 'Sedan',
+        startDateTime: now,
+        endDateTime: now,
+        totalKm: 10,
+        perKmRate: 15,
+        totalAmount: 150,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await invoiceDao.upsertInvoiceWithSync(
+      Invoice(
+        id: 'inv-legacy-2',
+        userId: userA,
+        invoiceNumber: '2026120002',
+        invoiceDate: now,
+        customerName: 'Legacy Digits',
+        customerAddress: 'City',
+        vehicleNumber: 'MH12AA1111',
+        vehicleType: 'Sedan',
+        startDateTime: now,
+        endDateTime: now,
+        totalKm: 10,
+        perKmRate: 15,
+        totalAmount: 150,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect(await invoiceDao.generateNextInvoiceNumber(userA), '1');
+
+    await invoiceDao.upsertInvoiceWithSync(
+      Invoice(
+        id: 'inv-seq-1',
+        userId: userA,
+        invoiceNumber: '1',
+        invoiceDate: now,
+        customerName: 'First',
+        customerAddress: 'City',
+        vehicleNumber: 'MH12AA1111',
+        vehicleType: 'Sedan',
+        startDateTime: now,
+        endDateTime: now,
+        totalKm: 10,
+        perKmRate: 15,
+        totalAmount: 150,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    expect(await invoiceDao.generateNextInvoiceNumber(userA), '2');
+    // User B remains isolated and starts at 1
+    expect(await invoiceDao.generateNextInvoiceNumber(userB), '1');
+  });
+
+  test('InvoiceDao.deleteInvoiceWithSync deletes SQLite row, local PDF, and queues cloud delete', () async {
+    final now = DateTime.now();
+    final tempDir = await Directory.systemTemp.createTemp('qb_del_test_');
+    try {
+      final pdfFile = File('${tempDir.path}/1_inv-del-1.pdf');
+      await pdfFile.writeAsBytes([0x25, 0x50, 0x44, 0x46]);
+      await invoiceDao.upsertInvoiceWithSync(
+        Invoice(
+          id: 'inv-del-1',
+          userId: userA,
+          invoiceNumber: '1',
+          invoiceDate: now,
+          customerName: 'Delete Me',
+          customerAddress: 'City',
+          vehicleNumber: 'MH12AA1111',
+          vehicleType: 'Sedan',
+          startDateTime: now,
+          endDateTime: now,
+          totalKm: 10,
+          perKmRate: 15,
+          totalAmount: 150,
+          pdfPath: pdfFile.path,
+          pdfSizeBytes: 4,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        enqueuePdfUpload: true,
+      );
+
+      final returnedPdfPath = await invoiceDao.deleteInvoiceWithSync(userA, 'inv-del-1');
+      expect(returnedPdfPath, pdfFile.path);
+      await PdfService().deleteInvoicePdfFile(userA, 'inv-del-1', explicitPath: returnedPdfPath);
+
+      expect(await pdfFile.exists(), isFalse);
+      expect(await invoiceDao.getInvoiceById(userA, 'inv-del-1'), isNull);
+      expect(await invoiceDao.generateNextInvoiceNumber(userA), '1');
+
+      final pending = await syncDao.getPendingQueue(userA);
+      final delItems = pending.where((q) => q.entityId == 'inv-del-1').toList();
+      expect(delItems.length, 1);
+      expect(delItems.first.entityType, 'invoice');
+      expect(delItems.first.operation, 'delete');
+
+      // Vehicle & Expense deletions also drop local row + stale upserts and queue cloud delete
+      await vehicleDao.upsertVehicleWithSync(
+        Vehicle(
+          id: 'veh-del-1',
+          userId: userA,
+          vehicleNumber: 'GJ01ZZ0001',
+          vehicleName: 'Swift',
+          vehicleType: 'Hatchback',
+          model: '2024',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await expenseDao.upsertExpenseWithSync(
+        Expense(
+          id: 'exp-del-1',
+          userId: userA,
+          vehicleId: 'veh-del-1',
+          vehicleNumber: 'GJ01ZZ0001',
+          category: 'Fuel',
+          amount: 500,
+          expenseDate: now,
+          description: 'Petrol',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await vehicleDao.deleteVehicleWithSync(userA, 'veh-del-1');
+      await expenseDao.deleteExpenseWithSync(userA, 'exp-del-1');
+
+      expect(await vehicleDao.getVehicles(userA), isEmpty);
+      expect(await expenseDao.getExpenses(userA), isEmpty);
+
+      final pendingAfter = await syncDao.getPendingQueue(userA);
+      final vehDel = pendingAfter.where((q) => q.entityId == 'veh-del-1').toList();
+      final expDel = pendingAfter.where((q) => q.entityId == 'exp-del-1').toList();
+      expect(vehDel.single.operation, 'delete');
+      expect(expDel.single.operation, 'delete');
+    } finally {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
+  });
+
   test('Dashboard calculates Completed Revenue, Total Expenses, Net Profit, and Pending', () async {
     final now = DateTime.now();
     const vehId = 'veh-dash-1';
@@ -196,26 +353,57 @@ void main() {
     expect(summary.totalInvoices, 2);
     expect(summary.pendingPaymentsAmount, 1000);
     expect(summary.pendingPaymentsCount, 1);
+
+    // Custom date range filtering on ExpenseDao
+    final olderExpDate = now.subtract(const Duration(days: 15));
+    await expenseDao.upsertExpenseWithSync(
+      Expense(
+        id: 'exp-old',
+        userId: userA,
+        vehicleId: vehId,
+        vehicleNumber: 'KA01AB9999',
+        category: 'Toll',
+        amount: 200,
+        expenseDate: olderExpDate,
+        description: 'Highway toll',
+        createdAt: olderExpDate,
+        updatedAt: olderExpDate,
+      ),
+    );
+    final recentOnly = await expenseDao.getExpenses(
+      userA,
+      startDate: now.subtract(const Duration(days: 2)),
+      endDate: now.add(const Duration(days: 1)),
+    );
+    expect(recentOnly.map((e) => e.id).toList(), ['exp-1']);
   });
 
-  test('PDF generator creates valid PDF bytes', () async {
+  test('PDF generator creates valid PDF bytes for Intercity & Local duties and amount in words', () async {
+    expect(
+      Formatters.amountInWords(3773),
+      'Three Thousand Seven Hundred Seventy Three Rupees Only',
+    );
     final now = DateTime.now();
     final pdfBytes = await PdfService().buildInvoicePdfBytes(
       Invoice(
         id: 'inv-pdf-1',
         userId: userA,
-        invoiceNumber: 'QB-2026-0001',
+        invoiceNumber: '125',
         invoiceDate: now,
-        customerName: 'Test Client',
-        customerAddress: 'Mumbai',
-        vehicleNumber: 'MH01XY1234',
+        customerName: 'Jasraj Legal',
+        customerAddress: 'Ahmedabad to Patan',
+        bookedBy: 'Mr. Patel',
+        guestName: 'Mr Adv Arjun Patel',
+        vehicleNumber: 'GJ01LT0283',
         vehicleType: 'Sedan',
-        startDateTime: now.subtract(const Duration(hours: 3)),
+        dutyType: 'Intercity',
+        tripDescription: 'Patan',
+        startDateTime: now.subtract(const Duration(hours: 12, minutes: 15)),
         endDateTime: now,
-        totalKm: 80,
-        perKmRate: 15,
-        tollAndTax: 150,
-        totalAmount: 1350,
+        totalKm: 271,
+        perKmRate: 13,
+        dailyAllowance: 250,
+        totalAmount: 3773,
         paymentStatus: 'Completed',
         createdAt: now,
         updatedAt: now,
@@ -223,6 +411,36 @@ void main() {
     );
     expect(pdfBytes.length, greaterThan(500));
     expect(String.fromCharCodes(pdfBytes.take(4)), '%PDF');
+
+    final localBlankSigPdf = await PdfService().buildInvoicePdfBytes(
+      Invoice(
+        id: 'inv-pdf-2',
+        userId: userA,
+        invoiceNumber: '126',
+        invoiceDate: now,
+        customerName: 'Local Client',
+        customerAddress: 'Surat',
+        vehicleNumber: 'GJ01AA1234',
+        vehicleType: 'Sedan',
+        dutyType: 'Local',
+        tripDescription: 'Nestle Plant Local',
+        startDateTime: now.subtract(const Duration(hours: 8)),
+        endDateTime: now,
+        totalKm: 109,
+        localBaseFare: 1650,
+        dailyAllowance: 250,
+        extraKm: 29,
+        perKmRate: 11,
+        extraHours: 5.5,
+        extraHourRate: 80,
+        totalAmount: 2659,
+        createdAt: now,
+        updatedAt: now,
+      ),
+      signatureMode: SignatureDisplayMode.none,
+    );
+    expect(localBlankSigPdf.length, greaterThan(500));
+    expect(String.fromCharCodes(localBlankSigPdf.take(4)), '%PDF');
   });
 
   test('RestoreService blocks ZIP Slip path traversal entries', () async {

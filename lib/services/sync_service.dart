@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:uuid/uuid.dart';
+import '../core/errors/app_exception.dart';
 import '../data/local/daos/expense_dao.dart';
 import '../data/local/daos/invoice_dao.dart';
 import '../data/local/daos/sync_dao.dart';
@@ -39,20 +40,15 @@ class SyncService {
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   SyncService({
-    required SyncDao syncDao,
+    required this._syncDao,
     required VehicleDao vehicleDao,
-    required InvoiceDao invoiceDao,
-    required ExpenseDao expenseDao,
-    required QuickBillApiService apiService,
-    required Future<String?> Function() tokenProvider,
+    required this._invoiceDao,
+    required this._expenseDao,
+    required this._apiService,
+    required this._tokenProvider,
     Connectivity? connectivity,
-  })  : _syncDao = syncDao,
-        _vehicleDao = vehicleDao,
-        _invoiceDao = invoiceDao,
-        _expenseDao = expenseDao,
-        _apiService = apiService,
-        _tokenProvider = tokenProvider,
-        _connectivity = connectivity ?? Connectivity();
+  }) : _vehicleDao = vehicleDao,
+       _connectivity = connectivity ?? Connectivity();
 
   bool get isRunning => _isRunning;
 
@@ -124,11 +120,12 @@ class SyncService {
         );
       }
 
-      // Separate metadata items vs PDF uploads (sync vehicles first, then invoices/expenses, then PDFs)
+      // Separate metadata upserts, deletions, and PDF uploads
       final vehiclesPayload = <Map<String, dynamic>>[];
       final invoicesPayload = <Map<String, dynamic>>[];
       final expensesPayload = <Map<String, dynamic>>[];
       final metadataQueue = <SyncQueueItem>[];
+      final deleteQueue = <SyncQueueItem>[];
       final pdfQueue = <SyncQueueItem>[];
 
       for (final item in items) {
@@ -136,23 +133,88 @@ class SyncService {
         final decoded = jsonDecode(item.payloadJson) as Map<String, dynamic>;
         switch (item.entityType) {
           case 'vehicle':
-            vehiclesPayload.add(decoded);
-            metadataQueue.add(item);
-            await _vehicleDao.updateSyncStatus(userId, item.entityId, SyncState.syncing);
+            if (item.operation == 'delete') {
+              deleteQueue.add(item);
+            } else {
+              vehiclesPayload.add(decoded);
+              metadataQueue.add(item);
+              await _vehicleDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.syncing,
+              );
+            }
             break;
           case 'invoice':
-            invoicesPayload.add(decoded);
-            metadataQueue.add(item);
-            await _invoiceDao.updateSyncStatus(userId, item.entityId, SyncState.syncing);
+            if (item.operation == 'delete') {
+              deleteQueue.add(item);
+            } else {
+              invoicesPayload.add(decoded);
+              metadataQueue.add(item);
+              await _invoiceDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.syncing,
+              );
+            }
             break;
           case 'expense':
-            expensesPayload.add(decoded);
-            metadataQueue.add(item);
-            await _expenseDao.updateSyncStatus(userId, item.entityId, SyncState.syncing);
+            if (item.operation == 'delete') {
+              deleteQueue.add(item);
+            } else {
+              expensesPayload.add(decoded);
+              metadataQueue.add(item);
+              await _expenseDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.syncing,
+              );
+            }
             break;
           case 'pdf':
             pdfQueue.add(item);
             break;
+        }
+      }
+
+      // Process cloud deletions for invoices (with PDF cleanup), vehicles, and expenses
+      for (final item in deleteQueue) {
+        try {
+          switch (item.entityType) {
+            case 'invoice':
+              await _apiService.deleteInvoice(item.entityId);
+              break;
+            case 'vehicle':
+              await _apiService.deleteVehicle(item.entityId);
+              break;
+            case 'expense':
+              await _apiService.deleteExpense(item.entityId);
+              break;
+          }
+          await _syncDao.markQueueItemStatus(item.id, SyncState.synced);
+          succeeded++;
+        } on NetworkException catch (e) {
+          if (e.statusCode == 404) {
+            // Never uploaded to cloud (or already deleted)
+            await _syncDao.markQueueItemStatus(item.id, SyncState.synced);
+            succeeded++;
+          } else {
+            await _syncDao.markQueueItemStatus(
+              item.id,
+              SyncState.failed,
+              error: e.toString(),
+              incrementRetry: true,
+            );
+            failed++;
+          }
+        } catch (e) {
+          await _syncDao.markQueueItemStatus(
+            item.id,
+            SyncState.failed,
+            error: e.toString(),
+            incrementRetry: true,
+          );
+          failed++;
         }
       }
 
@@ -167,11 +229,23 @@ class SyncService {
           for (final item in metadataQueue) {
             await _syncDao.markQueueItemStatus(item.id, SyncState.synced);
             if (item.entityType == 'vehicle') {
-              await _vehicleDao.updateSyncStatus(userId, item.entityId, SyncState.synced);
+              await _vehicleDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.synced,
+              );
             } else if (item.entityType == 'invoice') {
-              await _invoiceDao.updateSyncStatus(userId, item.entityId, SyncState.synced);
+              await _invoiceDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.synced,
+              );
             } else if (item.entityType == 'expense') {
-              await _expenseDao.updateSyncStatus(userId, item.entityId, SyncState.synced);
+              await _expenseDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.synced,
+              );
             }
             succeeded++;
           }
@@ -184,11 +258,23 @@ class SyncService {
               incrementRetry: true,
             );
             if (item.entityType == 'vehicle') {
-              await _vehicleDao.updateSyncStatus(userId, item.entityId, SyncState.failed);
+              await _vehicleDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.failed,
+              );
             } else if (item.entityType == 'invoice') {
-              await _invoiceDao.updateSyncStatus(userId, item.entityId, SyncState.failed);
+              await _invoiceDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.failed,
+              );
             } else if (item.entityType == 'expense') {
-              await _expenseDao.updateSyncStatus(userId, item.entityId, SyncState.failed);
+              await _expenseDao.updateSyncStatus(
+                userId,
+                item.entityId,
+                SyncState.failed,
+              );
             }
             failed++;
           }
@@ -237,7 +323,11 @@ class SyncService {
             error: e.toString(),
             incrementRetry: true,
           );
-          await _invoiceDao.updateSyncStatus(userId, item.entityId, SyncState.failed);
+          await _invoiceDao.updateSyncStatus(
+            userId,
+            item.entityId,
+            SyncState.failed,
+          );
           failed++;
         }
       }
@@ -250,7 +340,9 @@ class SyncService {
           status: failed == 0 ? 'Completed' : 'Partial',
           itemsCount: succeeded,
           totalBytes: totalBytes,
-          notes: failed == 0 ? null : '$failed item(s) failed; queued for retry.',
+          notes: failed == 0
+              ? null
+              : '$failed item(s) failed; queued for retry.',
           createdAt: DateTime.now().toUtc(),
           completedAt: DateTime.now().toUtc(),
         ),

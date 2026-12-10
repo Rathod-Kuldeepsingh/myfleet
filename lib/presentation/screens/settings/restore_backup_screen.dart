@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../providers/fleet_providers.dart';
 
 class RestoreBackupScreen extends ConsumerStatefulWidget {
@@ -29,9 +30,15 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Restore Cloud Backup')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: ResponsiveConstrained(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            context.horizontalPadding,
+            16,
+            context.horizontalPadding,
+            24 + context.safePadding.bottom,
+          ),
+          children: [
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -55,19 +62,21 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             initialValue: _selectedMonthKey,
             decoration: const InputDecoration(
               labelText: 'Selective Month Filter (Optional)',
+              prefixIcon: Icon(Icons.calendar_month_rounded),
             ),
             items: [
               const DropdownMenuItem<String?>(
                 value: null,
-                child: Text('All Months'),
+                child: Text('All Months', overflow: TextOverflow.ellipsis),
               ),
               ...months.map(
                 (m) => DropdownMenuItem<String?>(
                   value: m.key,
-                  child: Text(m.label),
+                  child: Text(m.label, overflow: TextOverflow.ellipsis),
                 ),
               ),
             ],
@@ -75,19 +84,24 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String?>(
+            isExpanded: true,
             initialValue: _selectedVehicleId,
             decoration: const InputDecoration(
               labelText: 'Selective Vehicle Filter (Optional)',
+              prefixIcon: Icon(Icons.local_shipping_outlined),
             ),
             items: [
               const DropdownMenuItem<String?>(
                 value: null,
-                child: Text('All Vehicles'),
+                child: Text('All Vehicles', overflow: TextOverflow.ellipsis),
               ),
               ...vehicles.map(
                 (v) => DropdownMenuItem<String?>(
                   value: v.id,
-                  child: Text('${v.vehicleNumber} • ${v.vehicleName}'),
+                  child: Text(
+                    '${v.vehicleNumber} • ${v.vehicleName}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
               ),
             ],
@@ -142,6 +156,7 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }

@@ -8,21 +8,18 @@ class ApiClient {
   final Dio _dio;
   final AccessTokenProvider _tokenProvider;
 
-  ApiClient({
-    required AccessTokenProvider tokenProvider,
-    Dio? dio,
-    String? baseUrl,
-  })  : _tokenProvider = tokenProvider,
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: baseUrl ?? EnvConfig.apiBaseUrl,
-                connectTimeout: const Duration(seconds: 15),
-                receiveTimeout: const Duration(seconds: 30),
-                sendTimeout: const Duration(seconds: 30),
-                headers: {'Accept': 'application/json'},
-              ),
-            ) {
+  ApiClient({required this._tokenProvider, Dio? dio, String? baseUrl})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: baseUrl ?? EnvConfig.apiBaseUrl,
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 30),
+              sendTimeout: const Duration(seconds: 30),
+              headers: {'Accept': 'application/json'},
+            ),
+          ) {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {

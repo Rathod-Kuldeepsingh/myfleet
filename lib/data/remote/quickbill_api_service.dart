@@ -14,6 +14,18 @@ class QuickBillApiService {
     return res.data ?? {};
   }
 
+  Future<void> deleteInvoice(String invoiceId) async {
+    await _client.delete<Map<String, dynamic>>(ApiEndpoints.invoiceById(invoiceId));
+  }
+
+  Future<void> deleteVehicle(String vehicleId) async {
+    await _client.delete<Map<String, dynamic>>(ApiEndpoints.vehicleById(vehicleId));
+  }
+
+  Future<void> deleteExpense(String expenseId) async {
+    await _client.delete<Map<String, dynamic>>(ApiEndpoints.expenseById(expenseId));
+  }
+
   Future<Map<String, dynamic>> pushSync({
     required List<Map<String, dynamic>> vehicles,
     required List<Map<String, dynamic>> invoices,

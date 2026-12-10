@@ -1,6 +1,9 @@
 import logging
+import ssl
 from dataclasses import dataclass
 from typing import Optional
+import certifi
+import httpx
 import jwt
 from jwt import PyJWKClient
 from fastapi import HTTPException, status
@@ -24,7 +27,8 @@ class SupabaseJWTVerifier:
         self._jwks_client: Optional[PyJWKClient] = None
         if settings.supabase_url:
             jwks_url = f"{settings.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json"
-            self._jwks_client = PyJWKClient(jwks_url)
+            ssl_ctx = ssl.create_default_context(cafile=certifi.where())
+            self._jwks_client = PyJWKClient(jwks_url, ssl_context=ssl_ctx)
 
     def verify_token(self, token: str) -> AuthenticatedUser:
         if not token or not token.strip():
@@ -45,20 +49,38 @@ class SupabaseJWTVerifier:
         payload: dict | None = None
         try:
             if alg.startswith("HS"):
-                secret = self.settings.supabase_jwt_secret
-                if not secret:
+                secret = (self.settings.supabase_jwt_secret or "").strip()
+                if secret and not secret.startswith(("http://", "https://")):
+                    payload = jwt.decode(
+                        token,
+                        secret,
+                        algorithms=[alg],
+                        options={"verify_aud": False},
+                    )
+                else:
+                    api_key = (
+                        self.settings.supabase_service_role_key
+                        or self.settings.supabase_anon_key
+                        or ""
+                    ).strip()
+                    if self.settings.supabase_url and api_key:
+                        return self._verify_via_supabase_auth(token, api_key)
+                    logger.error(
+                        "Cannot verify %s token: SUPABASE_JWT_SECRET is missing/invalid. "
+                        "Set SUPABASE_JWT_SECRET (not the JWKS URL) in backend/.env.",
+                        alg,
+                    )
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail="SUPABASE_JWT_SECRET is not configured on backend.",
                     )
-                payload = jwt.decode(
-                    token,
-                    secret,
-                    algorithms=[alg],
-                    options={"verify_aud": False},
-                )
             else:
                 if not self._jwks_client:
+                    logger.error(
+                        "Cannot verify %s token: SUPABASE_URL is empty. "
+                        "Set SUPABASE_URL in backend/.env.",
+                        alg,
+                    )
                     raise HTTPException(
                         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                         detail="SUPABASE_URL is not configured for asymmetric JWT verification.",
@@ -95,4 +117,46 @@ class SupabaseJWTVerifier:
             user_id=user_id,
             email=payload.get("email"),
             role=payload.get("role", "authenticated"),
+        )
+
+    def _verify_via_supabase_auth(self, token: str, api_key: str) -> AuthenticatedUser:
+        url = f"{self.settings.supabase_url.rstrip('/')}/auth/v1/user"
+        try:
+            resp = httpx.get(
+                url,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "apikey": api_key,
+                },
+                timeout=8.0,
+            )
+        except httpx.HTTPError as exc:
+            logger.error("Supabase auth verification request failed: %s", exc)
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="Failed to verify token with Supabase Auth.",
+            ) from exc
+
+        if resp.status_code in (401, 403):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired authentication token.",
+            )
+        if resp.status_code != 200:
+            logger.error("Supabase /auth/v1/user returned %s: %s", resp.status_code, resp.text)
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Authentication verification failed.",
+            )
+        data = resp.json()
+        user_id = data.get("id")
+        if not user_id or not isinstance(user_id, str):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Supabase user payload missing id.",
+            )
+        return AuthenticatedUser(
+            user_id=user_id,
+            email=data.get("email"),
+            role=data.get("role", "authenticated"),
         )

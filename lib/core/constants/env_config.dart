@@ -5,12 +5,12 @@ class EnvConfig {
 
   static const String supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: '',
+    defaultValue: 'https://biyrqslrhftixaiumwvq.supabase.co',
   );
 
   static const String supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: '',
+    defaultValue: 'sb_publishable_XJ6vN1IB2lQXwJJnRCIRig_yc6hiZL5',
   );
 
   static const String apiBaseUrl = String.fromEnvironment(

@@ -19,16 +19,12 @@ class RestoreService {
   final PdfService _pdfService;
 
   RestoreService({
-    required QuickBillApiService apiService,
+    required this._apiService,
     required VehicleDao vehicleDao,
-    required InvoiceDao invoiceDao,
-    required ExpenseDao expenseDao,
-    required PdfService pdfService,
-  })  : _apiService = apiService,
-        _vehicleDao = vehicleDao,
-        _invoiceDao = invoiceDao,
-        _expenseDao = expenseDao,
-        _pdfService = pdfService;
+    required this._invoiceDao,
+    required this._expenseDao,
+    required this._pdfService,
+  }) : _vehicleDao = vehicleDao;
 
   /// Restores vehicles, invoices, expenses, individual PDFs, and archived ZIP PDFs
   /// into local SQLite and app documents directory with conflict checks and ZIP Slip protection.
@@ -55,7 +51,8 @@ class RestoreService {
       final expensesRaw = (pullData['expenses'] as List?) ?? [];
       final archivesRaw = (pullData['archives'] as List?) ?? [];
 
-      final totalItems = vehiclesRaw.length +
+      final totalItems =
+          vehiclesRaw.length +
           invoicesRaw.length +
           expensesRaw.length +
           archivesRaw.length;
@@ -123,8 +120,14 @@ class RestoreService {
         var invoice = Invoice.fromMap(map);
 
         // If individual cloud PDF exists and not yet restored locally, download it
-        final safeNum = invoice.invoiceNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-        final expectedLocalPath = p.join(pdfDir.path, '${safeNum}_${invoice.id}.pdf');
+        final safeNum = invoice.invoiceNumber.replaceAll(
+          RegExp(r'[^a-zA-Z0-9_-]'),
+          '_',
+        );
+        final expectedLocalPath = p.join(
+          pdfDir.path,
+          '${safeNum}_${invoice.id}.pdf',
+        );
         final localFile = File(expectedLocalPath);
 
         if (!await localFile.exists() &&

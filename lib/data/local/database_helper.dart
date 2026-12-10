@@ -42,6 +42,7 @@ class DatabaseHelper {
           email TEXT NOT NULL,
           full_name TEXT NOT NULL,
           company_name TEXT,
+          company_address TEXT,
           phone TEXT,
           cloud_quota_bytes INTEGER NOT NULL DEFAULT 524288000,
           auto_retention_enabled INTEGER NOT NULL DEFAULT 0,
@@ -93,16 +94,26 @@ class DatabaseHelper {
           invoice_date TEXT NOT NULL,
           customer_name TEXT NOT NULL,
           customer_address TEXT NOT NULL DEFAULT '',
+          booked_by TEXT,
           guest_name TEXT,
           vehicle_id TEXT,
           vehicle_number TEXT NOT NULL,
           vehicle_type TEXT NOT NULL DEFAULT 'Sedan',
+          duty_type TEXT NOT NULL DEFAULT 'Local',
+          trip_description TEXT NOT NULL DEFAULT '',
           start_datetime TEXT NOT NULL,
           end_datetime TEXT NOT NULL,
+          starting_km REAL NOT NULL DEFAULT 0,
+          closing_km REAL NOT NULL DEFAULT 0,
           total_km REAL NOT NULL DEFAULT 0,
           per_km_rate REAL NOT NULL DEFAULT 0,
           per_hour_rate REAL NOT NULL DEFAULT 0,
+          local_base_fare REAL NOT NULL DEFAULT 0,
+          daily_allowance REAL NOT NULL DEFAULT 0,
+          office_withdrawal REAL NOT NULL DEFAULT 0,
           extra_km REAL NOT NULL DEFAULT 0,
+          extra_hours REAL NOT NULL DEFAULT 0,
+          extra_hour_rate REAL NOT NULL DEFAULT 0,
           toll_and_tax REAL NOT NULL DEFAULT 0,
           additional_charges REAL NOT NULL DEFAULT 0,
           total_amount REAL NOT NULL DEFAULT 0,
@@ -202,9 +213,24 @@ class DatabaseHelper {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Future schema migrations can be applied incrementally here.
     if (oldVersion < 1) {
       await _onCreate(db, newVersion);
+      return;
+    }
+    if (oldVersion < 2) {
+      await db.transaction((txn) async {
+        await txn.execute('ALTER TABLE users ADD COLUMN company_address TEXT');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN booked_by TEXT');
+        await txn.execute("ALTER TABLE invoices ADD COLUMN duty_type TEXT NOT NULL DEFAULT 'Local'");
+        await txn.execute("ALTER TABLE invoices ADD COLUMN trip_description TEXT NOT NULL DEFAULT ''");
+        await txn.execute('ALTER TABLE invoices ADD COLUMN starting_km REAL NOT NULL DEFAULT 0');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN closing_km REAL NOT NULL DEFAULT 0');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN local_base_fare REAL NOT NULL DEFAULT 0');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN daily_allowance REAL NOT NULL DEFAULT 0');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN office_withdrawal REAL NOT NULL DEFAULT 0');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN extra_hours REAL NOT NULL DEFAULT 0');
+        await txn.execute('ALTER TABLE invoices ADD COLUMN extra_hour_rate REAL NOT NULL DEFAULT 0');
+      });
     }
   }
 

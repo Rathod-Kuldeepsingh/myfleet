@@ -1,10 +1,13 @@
 from functools import lru_cache
+from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_BACKEND_ENV_FILE = str(Path(__file__).resolve().parents[2] / ".env")
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=_BACKEND_ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -16,7 +19,7 @@ class Settings(BaseSettings):
     # Default local SQLite fallback for offline dev/testing; override with Supabase PostgreSQL URL
     database_url: str = "sqlite:///./quickbill_backend.db"
 
-    supabase_url: str = ""
+    supabase_url: str = "https://biyrqslrhftixaiumwvq.supabase.co"
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""
     supabase_jwt_secret: str = ""

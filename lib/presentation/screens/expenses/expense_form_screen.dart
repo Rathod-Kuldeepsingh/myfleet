@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../domain/entities/expense.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
@@ -85,34 +86,59 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
       appBar: AppBar(
         title: Text(widget.existing == null ? 'Add Expense' : 'Edit Expense'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
+      body: ResponsiveConstrained(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            context.horizontalPadding,
+            context.hp(0.02, min: 16, max: 24),
+            context.horizontalPadding,
+            24 + context.keyboardInset,
+          ),
+          child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _category,
-                decoration: const InputDecoration(labelText: 'Expense Category'),
+                decoration: const InputDecoration(
+                  labelText: 'Expense Category',
+                  prefixIcon: Icon(Icons.category_outlined),
+                ),
                 items: AppConstants.expenseCategories
-                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .map(
+                      (c) => DropdownMenuItem(
+                        value: c,
+                        child: Text(c, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) => setState(() => _category = v ?? _category),
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String?>(
+                isExpanded: true,
                 initialValue: _vehicleId,
-                decoration: const InputDecoration(labelText: 'Vehicle (Optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Vehicle (Optional)',
+                  prefixIcon: Icon(Icons.local_shipping_outlined),
+                ),
                 items: [
                   const DropdownMenuItem<String?>(
                     value: null,
-                    child: Text('General Fleet Expense'),
+                    child: Text(
+                      'General Fleet Expense',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                   ...vehicles.map(
                     (v) => DropdownMenuItem<String?>(
                       value: v.id,
-                      child: Text('${v.vehicleNumber} • ${v.vehicleName}'),
+                      child: Text(
+                        '${v.vehicleNumber} • ${v.vehicleName}',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -144,14 +170,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 },
               ),
               const SizedBox(height: 14),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade300),
-                ),
-                title: const Text('Expense Date'),
-                subtitle: Text(Formatters.date(_expenseDate)),
-                trailing: const Icon(Icons.calendar_today_outlined),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
@@ -161,11 +181,22 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   );
                   if (picked != null) setState(() => _expenseDate = picked);
                 },
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Expense Date',
+                    prefixIcon: Icon(Icons.calendar_today_rounded),
+                    suffixIcon: Icon(Icons.edit_calendar_rounded, size: 20),
+                  ),
+                  child: Text(Formatters.date(_expenseDate)),
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
                 controller: _descCtrl,
-                decoration: const InputDecoration(labelText: 'Description *'),
+                decoration: const InputDecoration(
+                  labelText: 'Description *',
+                  prefixIcon: Icon(Icons.notes_rounded),
+                ),
                 validator: (v) => v == null || v.trim().isEmpty
                     ? 'Description is required'
                     : null,
@@ -189,6 +220,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

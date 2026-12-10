@@ -42,9 +42,9 @@ class InvoiceDao {
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
       final q = '%${searchQuery.trim()}%';
       whereParts.add(
-        '(invoice_number LIKE ? OR customer_name LIKE ? OR vehicle_number LIKE ? OR guest_name LIKE ?)',
+        '(invoice_number LIKE ? OR customer_name LIKE ? OR vehicle_number LIKE ? OR guest_name LIKE ? OR trip_description LIKE ?)',
       );
-      args.addAll([q, q, q, q]);
+      args.addAll([q, q, q, q, q]);
     }
 
     final rows = await db.query(
@@ -70,14 +70,24 @@ class InvoiceDao {
 
   Future<String> generateNextInvoiceNumber(String userId) async {
     final db = await _dbHelper.database;
-    final now = DateTime.now();
-    final prefix = 'QB-${now.year}${now.month.toString().padLeft(2, '0')}-';
-    final rows = await db.rawQuery(
-      'SELECT COUNT(*) as cnt FROM invoices WHERE user_id = ? AND invoice_number LIKE ?',
-      [userId, '$prefix%'],
+    final rows = await db.query(
+      'invoices',
+      columns: ['invoice_number'],
+      where: 'user_id = ?',
+      whereArgs: [userId],
     );
-    final count = (rows.first['cnt'] as int?) ?? 0;
-    return '$prefix${(count + 1).toString().padLeft(4, '0')}';
+    // Ignore legacy YYYYMM-prefixed numbers (e.g. 2026120002) so sequential numbering stays 1, 2, 3...
+    final legacyDateNumberPattern = RegExp(r'^(19|20)\d{2}(0[1-9]|1[0-2])\d{3,}$');
+    int maxNum = 0;
+    for (final row in rows) {
+      final raw = (row['invoice_number'] as String? ?? '').trim();
+      if (legacyDateNumberPattern.hasMatch(raw)) continue;
+      final parsed = int.tryParse(raw);
+      if (parsed != null && parsed > maxNum) {
+        maxNum = parsed;
+      }
+    }
+    return '${maxNum + 1}';
   }
 
   Future<void> upsertInvoiceWithSync(Invoice invoice, {bool enqueuePdfUpload = false}) async {
@@ -154,16 +164,32 @@ class InvoiceDao {
     );
   }
 
-  Future<void> softDeleteInvoiceWithSync(String userId, String invoiceId) async {
+  /// Removes the invoice locally from SQLite (and drops stale sync items),
+  /// returning its local PDF path so the caller can delete it from disk,
+  /// and queues a cloud delete sync operation.
+  Future<String?> deleteInvoiceWithSync(String userId, String invoiceId) async {
+    String? pdfPath;
+    String? cloudPdfPath;
     final now = DateTime.now().toUtc().toIso8601String();
     await _dbHelper.runInTransaction((txn) async {
-      await txn.update(
+      final rows = await txn.query(
         'invoices',
-        {
-          'is_deleted': 1,
-          'sync_status': SyncState.pending.label,
-          'updated_at': now,
-        },
+        columns: ['pdf_path', 'cloud_pdf_path'],
+        where: 'user_id = ? AND id = ?',
+        whereArgs: [userId, invoiceId],
+        limit: 1,
+      );
+      if (rows.isNotEmpty) {
+        pdfPath = rows.first['pdf_path'] as String?;
+        cloudPdfPath = rows.first['cloud_pdf_path'] as String?;
+      }
+      await txn.delete(
+        'sync_queue',
+        where: "user_id = ? AND entity_id = ? AND entity_type IN ('invoice', 'pdf')",
+        whereArgs: [userId, invoiceId],
+      );
+      await txn.delete(
+        'invoices',
         where: 'user_id = ? AND id = ?',
         whereArgs: [userId, invoiceId],
       );
@@ -173,9 +199,14 @@ class InvoiceDao {
         entityType: 'invoice',
         entityId: invoiceId,
         operation: 'delete',
-        payload: {'id': invoiceId, 'is_deleted': true, 'updated_at': now},
+        payload: {
+          'id': invoiceId,
+          'cloud_pdf_path': cloudPdfPath,
+          'updated_at': now,
+        },
       );
     });
+    return pdfPath;
   }
 
   Future<bool> restoreFromCloud(Invoice invoice, {bool overwriteConflicts = false}) async {

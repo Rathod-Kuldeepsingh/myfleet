@@ -1,14 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_providers.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state_widget.dart';
+import '../../widgets/icon_badge.dart';
 import '../../widgets/sync_badge.dart';
 import 'vehicle_detail_screen.dart';
 import 'vehicle_form_screen.dart';
 
 class VehiclesScreen extends ConsumerWidget {
   const VehiclesScreen({super.key});
+
+  IconData _vehicleIcon(String type) {
+    switch (type.toLowerCase()) {
+      case 'tempo traveller':
+      case 'mini bus':
+      case 'luxury coach':
+        return Icons.airport_shuttle_rounded;
+      case 'truck / cargo':
+        return Icons.local_shipping_rounded;
+      default:
+        return Icons.directions_car_rounded;
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,6 +46,7 @@ class VehiclesScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'vehicles_fab',
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const VehicleFormScreen()),
         ),
@@ -51,11 +69,17 @@ class VehiclesScreen extends ConsumerWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
-            itemCount: vehicles.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
+          return ResponsiveConstrained(
+            child: ListView.separated(
+              padding: EdgeInsets.fromLTRB(
+                context.horizontalPadding,
+                12,
+                context.horizontalPadding,
+                88 + context.safePadding.bottom,
+              ),
+              itemCount: vehicles.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, index) {
               final v = vehicles[index];
               return Card(
                 child: ListTile(
@@ -63,23 +87,30 @@ class VehiclesScreen extends ConsumerWidget {
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(builder: (_) => VehicleDetailScreen(vehicle: v)),
                   ),
-                  leading: CircleAvatar(
-                    child: Text(
-                      v.vehicleType.isNotEmpty ? v.vehicleType[0] : 'V',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+                  leading: IconBadge(
+                    icon: _vehicleIcon(v.vehicleType),
+                    color: AppColors.primary,
                   ),
                   title: Text(
                     '${v.vehicleNumber} • ${v.vehicleName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const SizedBox(height: 2),
-                      Text('${v.vehicleType} • ${v.model}'),
-                      const SizedBox(height: 4),
-                      Row(
+                      Text(
+                        '${v.vehicleType}${v.model.isNotEmpty ? ' • ${v.model}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -87,9 +118,14 @@ class VehiclesScreen extends ConsumerWidget {
                               color: Theme.of(context).colorScheme.primaryContainer,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: Text(v.status, style: const TextStyle(fontSize: 11)),
+                            child: Text(
+                              v.status,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
-                          const SizedBox(width: 8),
                           SyncBadge(state: v.syncStatus),
                         ],
                       ),
@@ -104,38 +140,32 @@ class VehiclesScreen extends ConsumerWidget {
                           ),
                         );
                       } else if (action == 'delete' && user != null) {
-                        final confirm = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Delete Vehicle'),
-                            content: Text('Remove ${v.vehicleNumber} from active fleet?'),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel'),
-                              ),
-                              FilledButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Delete'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (confirm == true) {
+                        final confirm = await showDeleteVehicleDialog(context, v);
+                        if (confirm) {
                           await ref
                               .read(vehiclesProvider.notifier)
                               .deleteVehicle(user.id, v.id);
                         }
                       }
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'edit', child: Text('Edit')),
-                      PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    itemBuilder: (_) => [
+                      appPopupMenuItem(
+                        value: 'edit',
+                        icon: Icons.edit_outlined,
+                        label: 'Edit',
+                      ),
+                      appPopupMenuItem(
+                        value: 'delete',
+                        icon: Icons.delete_outline_rounded,
+                        label: 'Delete',
+                        color: AppColors.expense,
+                      ),
                     ],
                   ),
                 ),
               );
             },
+            ),
           );
         },
       ),

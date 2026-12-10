@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../providers/fleet_providers.dart';
 import '../../widgets/sync_badge.dart';
 
@@ -28,9 +29,15 @@ class SyncStatusScreen extends ConsumerWidget {
       body: overviewAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, _) => Center(child: Text('Error: $err')),
-        data: (overview) => ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+        data: (overview) => ResponsiveConstrained(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              context.horizontalPadding,
+              16,
+              context.horizontalPadding,
+              24 + context.safePadding.bottom,
+            ),
+            children: [
             Card(
               child: ListTile(
                 leading: Icon(
@@ -115,6 +122,7 @@ class SyncStatusScreen extends ConsumerWidget {
                 ),
               ),
           ],
+          ),
         ),
       ),
     );

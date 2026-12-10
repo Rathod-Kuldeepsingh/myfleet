@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/responsive.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
@@ -20,19 +21,28 @@ class EmptyStateWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
-                shape: BoxShape.circle,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.symmetric(
+          horizontal: context.horizontalPadding + 12,
+          vertical: context.hp(0.03, min: 16, max: 32),
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: context.wp(0.85, max: 420)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: EdgeInsets.all(context.wp(0.045, min: 14, max: 22)),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: context.wp(0.10, min: 36, max: 50),
+                  color: theme.colorScheme.primary,
+                ),
               ),
-              child: Icon(icon, size: 42, color: theme.colorScheme.primary),
-            ),
             const SizedBox(height: 16),
             Text(
               title,
@@ -56,6 +66,7 @@ class EmptyStateWidget extends StatelessWidget {
               ),
             ],
           ],
+          ),
         ),
       ),
     );

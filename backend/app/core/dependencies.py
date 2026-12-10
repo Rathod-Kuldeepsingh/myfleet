@@ -1,3 +1,4 @@
+from functools import lru_cache
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from slowapi import Limiter
@@ -11,8 +12,30 @@ bearer_scheme = HTTPBearer(auto_error=False)
 limiter = Limiter(key_func=get_remote_address)
 
 
+@lru_cache(maxsize=4)
+def _cached_verifier(
+    supabase_url: str,
+    jwt_secret: str,
+    anon_key: str,
+    service_role_key: str,
+) -> SupabaseJWTVerifier:
+    return SupabaseJWTVerifier(
+        Settings(
+            supabase_url=supabase_url,
+            supabase_jwt_secret=jwt_secret,
+            supabase_anon_key=anon_key,
+            supabase_service_role_key=service_role_key,
+        )
+    )
+
+
 def get_jwt_verifier(settings: Settings = Depends(get_settings)) -> SupabaseJWTVerifier:
-    return SupabaseJWTVerifier(settings)
+    return _cached_verifier(
+        settings.supabase_url,
+        settings.supabase_jwt_secret,
+        settings.supabase_anon_key,
+        settings.supabase_service_role_key,
+    )
 
 
 def get_current_user(

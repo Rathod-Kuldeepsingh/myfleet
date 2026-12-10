@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_filter.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../domain/entities/dashboard_summary.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_providers.dart';
+import '../../widgets/icon_badge.dart';
 import '../../widgets/summary_card.dart';
 import '../../widgets/sync_badge.dart';
 import '../invoices/invoice_detail_screen.dart';
@@ -98,8 +100,17 @@ class DashboardScreen extends ConsumerWidget {
           ref.invalidate(dashboardSummaryProvider);
           await ref.read(manualSyncControllerProvider.notifier).syncNow();
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: context.contentMaxWidth),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                context.horizontalPadding,
+                8,
+                context.horizontalPadding,
+                24 + context.safePadding.bottom,
+              ),
           children: [
             // Date Filter Chips
             SingleChildScrollView(
@@ -141,6 +152,8 @@ class DashboardScreen extends ConsumerWidget {
               data: (summary) => _DashboardBody(summary: summary),
             ),
           ],
+            ),
+          ),
         ),
       ),
     );
@@ -210,51 +223,52 @@ class _DashboardBody extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // KPI Grid (6 metrics)
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final crossCount = constraints.maxWidth > 700 ? 3 : 2;
+        // KPI Grid (6 metrics) using MediaQuery screen width
+        Builder(
+          builder: (context) {
+            final crossCount = context.gridColumns(compact: 2, medium: 3, expanded: 3);
+            final aspectRatio = context.isCompact ? 1.15 : 1.45;
             return GridView.count(
               crossAxisCount: crossCount,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               mainAxisSpacing: 10,
               crossAxisSpacing: 10,
-              childAspectRatio: 1.35,
+              childAspectRatio: aspectRatio,
               children: [
                 SummaryCard(
                   title: 'Monthly Revenue',
                   value: Formatters.compactCurrency(summary.totalRevenue),
                   subtitle: 'Completed invoices',
-                  icon: Icons.trending_up,
+                  icon: Icons.trending_up_rounded,
                   color: AppColors.profit,
                 ),
                 SummaryCard(
                   title: 'Total Expenses',
                   value: Formatters.compactCurrency(summary.totalExpenses),
                   subtitle: 'All fleet costs',
-                  icon: Icons.receipt_long_outlined,
+                  icon: Icons.receipt_long_rounded,
                   color: AppColors.expense,
                 ),
                 SummaryCard(
                   title: 'Pending Payments',
                   value: Formatters.compactCurrency(summary.pendingPaymentsAmount),
                   subtitle: '${summary.pendingPaymentsCount} unpaid invoice(s)',
-                  icon: Icons.pending_actions,
+                  icon: Icons.pending_actions_rounded,
                   color: AppColors.warning,
                 ),
                 SummaryCard(
                   title: 'Total Invoices',
                   value: '${summary.totalInvoices}',
                   subtitle: 'In selected period',
-                  icon: Icons.description_outlined,
+                  icon: Icons.description_rounded,
                   color: AppColors.info,
                 ),
                 SummaryCard(
                   title: 'Total Vehicles',
                   value: '${summary.totalVehicles}',
                   subtitle: 'Registered fleet',
-                  icon: Icons.directions_car_outlined,
+                  icon: Icons.local_shipping_rounded,
                   color: AppColors.primary,
                 ),
                 SummaryCard(
@@ -263,7 +277,7 @@ class _DashboardBody extends StatelessWidget {
                       ? '${((summary.netProfit / summary.totalRevenue) * 100).toStringAsFixed(1)}%'
                       : '0.0%',
                   subtitle: 'Profitability ratio',
-                  icon: Icons.pie_chart_outline,
+                  icon: Icons.pie_chart_rounded,
                   color: AppColors.secondary,
                 ),
               ],
@@ -293,7 +307,7 @@ class _DashboardBody extends StatelessWidget {
                 : Column(
                     children: [
                       SizedBox(
-                        height: 210,
+                        height: context.hp(0.26, min: 190, max: 280),
                         child: _MonthlyBarChart(points: summary.monthlySeries),
                       ),
                       const SizedBox(height: 10),
@@ -329,16 +343,20 @@ class _DashboardBody extends StatelessWidget {
             child: Column(
               children: summary.vehicleEarnings.map((v) {
                 return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                    child: const Icon(Icons.directions_car, color: AppColors.primary),
+                  leading: const IconBadge(
+                    icon: Icons.directions_car_rounded,
+                    color: AppColors.primary,
                   ),
                   title: Text(
                     '${v.vehicleNumber} • ${v.vehicleName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
                     'Rev: ${Formatters.compactCurrency(v.revenue)}  |  Exp: ${Formatters.compactCurrency(v.expenses)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Text(
                     Formatters.currency(v.netProfit),
@@ -371,6 +389,12 @@ class _DashboardBody extends StatelessWidget {
             child: Column(
               children: summary.recentInvoices.map((inv) {
                 return ListTile(
+                  leading: IconBadge(
+                    icon: Icons.receipt_long_rounded,
+                    color: inv.paymentStatus == 'Completed'
+                        ? AppColors.profit
+                        : AppColors.warning,
+                  ),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => InvoiceDetailScreen(invoice: inv),
@@ -378,10 +402,14 @@ class _DashboardBody extends StatelessWidget {
                   ),
                   title: Text(
                     '${inv.invoiceNumber} • ${inv.customerName}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
                     '${inv.vehicleNumber} • ${Formatters.date(inv.invoiceDate)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,

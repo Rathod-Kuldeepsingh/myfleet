@@ -66,16 +66,16 @@ class ExpenseDao {
     });
   }
 
-  Future<void> softDeleteExpenseWithSync(String userId, String expenseId) async {
+  Future<void> deleteExpenseWithSync(String userId, String expenseId) async {
     final now = DateTime.now().toUtc().toIso8601String();
     await _dbHelper.runInTransaction((txn) async {
-      await txn.update(
+      await txn.delete(
+        'sync_queue',
+        where: "user_id = ? AND entity_id = ? AND entity_type = 'expense'",
+        whereArgs: [userId, expenseId],
+      );
+      await txn.delete(
         'expenses',
-        {
-          'is_deleted': 1,
-          'sync_status': SyncState.pending.label,
-          'updated_at': now,
-        },
         where: 'user_id = ? AND id = ?',
         whereArgs: [userId, expenseId],
       );
@@ -85,7 +85,7 @@ class ExpenseDao {
         entityType: 'expense',
         entityId: expenseId,
         operation: 'delete',
-        payload: {'id': expenseId, 'is_deleted': true, 'updated_at': now},
+        payload: {'id': expenseId, 'updated_at': now},
       );
     });
   }

@@ -3,7 +3,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..models.expense import Expense
-from ..schemas.expense import ExpenseUpsert
+from ..models.vehicle import Vehicle
+from ..schemas.expense import ExpenseResponse, ExpenseUpsert
 
 
 def list_expenses(
@@ -23,10 +24,21 @@ def list_expenses(
     return list(db.scalars(stmt).all())
 
 
+def _resolve_valid_vehicle_id(db: Session, user_id: str, vehicle_id) -> str | None:
+    if not vehicle_id:
+        return None
+    vid = str(vehicle_id)
+    veh = db.get(Vehicle, vid)
+    if veh is None or veh.user_id != user_id:
+        return None
+    return vid
+
+
 def upsert_expense(db: Session, user_id: str, data: ExpenseUpsert) -> Expense:
     eid = str(data.id)
     existing = db.get(Expense, eid)
     now = datetime.now(timezone.utc)
+    safe_vehicle_id = _resolve_valid_vehicle_id(db, user_id, data.vehicle_id)
 
     if existing is not None:
         if existing.user_id != user_id:
@@ -34,7 +46,7 @@ def upsert_expense(db: Session, user_id: str, data: ExpenseUpsert) -> Expense:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: expense belongs to another user.",
             )
-        existing.vehicle_id = str(data.vehicle_id) if data.vehicle_id else None
+        existing.vehicle_id = safe_vehicle_id
         existing.vehicle_number = data.vehicle_number
         existing.category = data.category
         existing.amount = data.amount
@@ -50,7 +62,7 @@ def upsert_expense(db: Session, user_id: str, data: ExpenseUpsert) -> Expense:
     exp = Expense(
         id=eid,
         user_id=user_id,
-        vehicle_id=str(data.vehicle_id) if data.vehicle_id else None,
+        vehicle_id=safe_vehicle_id,
         vehicle_number=data.vehicle_number,
         category=data.category,
         amount=data.amount,
@@ -67,12 +79,11 @@ def upsert_expense(db: Session, user_id: str, data: ExpenseUpsert) -> Expense:
     return exp
 
 
-def delete_expense(db: Session, user_id: str, expense_id: str) -> Expense:
+def delete_expense(db: Session, user_id: str, expense_id: str) -> ExpenseResponse:
     exp = db.get(Expense, expense_id)
     if exp is None or exp.user_id != user_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found.")
-    exp.is_deleted = True
-    exp.updated_at = datetime.now(timezone.utc)
+    snapshot = ExpenseResponse.model_validate(exp).model_copy(update={"is_deleted": True})
+    db.delete(exp)
     db.commit()
-    db.refresh(exp)
-    return exp
+    return snapshot

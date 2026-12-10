@@ -9,16 +9,26 @@ class InvoiceBase(BaseModel):
     invoice_date: datetime
     customer_name: str = Field(..., min_length=1, max_length=255)
     customer_address: str = Field(default="")
+    booked_by: Optional[str] = Field(default=None, max_length=255)
     guest_name: Optional[str] = Field(default=None, max_length=255)
     vehicle_id: Optional[UUID] = None
     vehicle_number: str = Field(..., min_length=1, max_length=64)
     vehicle_type: str = Field(default="Sedan", max_length=64)
+    duty_type: str = Field(default="Local", max_length=32)
+    trip_description: str = Field(default="")
     start_datetime: datetime
     end_datetime: datetime
+    starting_km: float = Field(default=0.0, ge=0)
+    closing_km: float = Field(default=0.0, ge=0)
     total_km: float = Field(default=0.0, ge=0)
     per_km_rate: float = Field(default=0.0, ge=0)
     per_hour_rate: float = Field(default=0.0, ge=0)
+    local_base_fare: float = Field(default=0.0, ge=0)
+    daily_allowance: float = Field(default=0.0, ge=0)
+    office_withdrawal: float = Field(default=0.0, ge=0)
     extra_km: float = Field(default=0.0, ge=0)
+    extra_hours: float = Field(default=0.0, ge=0)
+    extra_hour_rate: float = Field(default=0.0, ge=0)
     toll_and_tax: float = Field(default=0.0, ge=0)
     additional_charges: float = Field(default=0.0, ge=0)
     total_amount: float = Field(..., ge=0)

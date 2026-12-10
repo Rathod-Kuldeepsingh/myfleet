@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -54,10 +55,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       appBar: AppBar(title: const Text('Create QuickBill Account')),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.fromLTRB(
+            context.horizontalPadding,
+            context.hp(0.025, min: 16, max: 28),
+            context.horizontalPadding,
+            context.hp(0.025, min: 16, max: 28) + context.keyboardInset,
+          ),
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: BoxConstraints(
+                maxWidth: context.isCompact ? context.screenWidth : 460,
+              ),
               child: Form(
                 key: _formKey,
                 child: Column(

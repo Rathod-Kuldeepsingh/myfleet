@@ -153,6 +153,7 @@ class SupabaseAuthService {
             data: {
               'full_name': updated.fullName,
               'company_name': updated.companyName,
+              'company_address': updated.companyAddress,
               'phone': updated.phone,
             },
           ),
@@ -186,6 +187,7 @@ class SupabaseAuthService {
       email: user.email ?? '',
       fullName: (meta['full_name'] as String?) ?? 'Fleet Manager',
       companyName: meta['company_name'] as String?,
+      companyAddress: meta['company_address'] as String?,
       phone: meta['phone'] as String?,
       createdAt: DateTime.tryParse(user.createdAt) ?? now,
       updatedAt: now,

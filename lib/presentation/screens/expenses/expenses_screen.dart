@@ -3,14 +3,78 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_providers.dart';
+import '../../widgets/app_dialogs.dart';
 import '../../widgets/empty_state_widget.dart';
+import '../../widgets/icon_badge.dart';
 import '../../widgets/sync_badge.dart';
 import 'expense_form_screen.dart';
 
 class ExpensesScreen extends ConsumerWidget {
   const ExpensesScreen({super.key});
+
+  IconData _categoryIcon(String category) {
+    switch (category) {
+      case 'Fuel':
+        return Icons.local_gas_station_rounded;
+      case 'Driver Salary':
+        return Icons.badge_rounded;
+      case 'Vehicle Maintenance':
+        return Icons.build_circle_rounded;
+      case 'Vehicle Repair':
+        return Icons.car_repair_rounded;
+      case 'Insurance':
+        return Icons.verified_user_rounded;
+      case 'Toll':
+        return Icons.toll_rounded;
+      default:
+        return Icons.receipt_rounded;
+    }
+  }
+
+  Color _categoryColor(String category) {
+    switch (category) {
+      case 'Fuel':
+        return const Color(0xFFEA580C);
+      case 'Driver Salary':
+        return const Color(0xFF2563EB);
+      case 'Vehicle Maintenance':
+        return const Color(0xFF7C3AED);
+      case 'Vehicle Repair':
+        return AppColors.expense;
+      case 'Insurance':
+        return const Color(0xFF059669);
+      case 'Toll':
+        return const Color(0xFFD97706);
+      default:
+        return const Color(0xFF475569);
+    }
+  }
+
+  Future<void> _pickDateRange(
+    BuildContext context,
+    WidgetRef ref,
+    ExpenseFilterState filter,
+  ) async {
+    final now = DateTime.now();
+    final initialRange = filter.hasDateRange
+        ? DateTimeRange(start: filter.startDate!, end: filter.endDate!)
+        : DateTimeRange(start: DateTime(now.year, now.month, 1), end: now);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2020),
+      lastDate: now.add(const Duration(days: 365)),
+      initialDateRange: initialRange,
+    );
+    if (picked != null) {
+      ref.read(expenseFilterProvider.notifier).state = filter.copyWith(
+        startDate: picked.start,
+        endDate: picked.end,
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,44 +88,41 @@ class ExpensesScreen extends ConsumerWidget {
         title: const Text('Expenses'),
         actions: [
           IconButton(
-            tooltip: 'Filter by Month',
-            icon: const Icon(Icons.calendar_month_outlined),
-            onPressed: () async {
-              final picked = await showDatePicker(
-                context: context,
-                initialDate: filter.month ?? DateTime.now(),
-                firstDate: DateTime(2020),
-                lastDate: DateTime.now().add(const Duration(days: 365)),
-              );
-              if (picked != null) {
-                ref.read(expenseFilterProvider.notifier).state =
-                    filter.copyWith(month: picked);
-              }
-            },
+            tooltip: 'Select Custom Date Range',
+            icon: const Icon(Icons.date_range_rounded),
+            onPressed: () => _pickDateRange(context, ref, filter),
           ),
-          if (filter.month != null)
+          if (filter.hasDateRange)
             IconButton(
-              tooltip: 'Clear Month Filter',
+              tooltip: 'Clear Date Range',
               icon: const Icon(Icons.clear),
               onPressed: () {
                 ref.read(expenseFilterProvider.notifier).state =
-                    filter.copyWith(clearMonth: true);
+                    filter.copyWith(clearDateRange: true);
               },
             ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'expenses_fab',
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const ExpenseFormScreen()),
         ),
         icon: const Icon(Icons.add),
         label: const Text('Add Expense'),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-            child: DropdownButtonFormField<String?>(
+      body: ResponsiveConstrained(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                context.horizontalPadding,
+                8,
+                context.horizontalPadding,
+                6,
+              ),
+              child: DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: filter.vehicleId,
               decoration: const InputDecoration(
                 labelText: 'Filter by Vehicle',
@@ -70,12 +131,15 @@ class ExpensesScreen extends ConsumerWidget {
               items: [
                 const DropdownMenuItem<String?>(
                   value: null,
-                  child: Text('All Vehicles'),
+                  child: Text('All Vehicles', overflow: TextOverflow.ellipsis),
                 ),
                 ...vehicles.map(
                   (v) => DropdownMenuItem<String?>(
                     value: v.id,
-                    child: Text('${v.vehicleNumber} • ${v.vehicleName}'),
+                    child: Text(
+                      '${v.vehicleNumber} • ${v.vehicleName}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ],
@@ -90,7 +154,7 @@ class ExpensesScreen extends ConsumerWidget {
             height: 44,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: EdgeInsets.symmetric(horizontal: context.horizontalPadding),
               children: ['All', ...AppConstants.expenseCategories].map((cat) {
                 final selected = filter.category == cat;
                 return Padding(
@@ -128,7 +192,12 @@ class ExpensesScreen extends ConsumerWidget {
                 final total = expenses.fold<double>(0, (sum, e) => sum + e.amount);
 
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                  padding: EdgeInsets.fromLTRB(
+                    context.horizontalPadding,
+                    8,
+                    context.horizontalPadding,
+                    88 + context.safePadding.bottom,
+                  ),
                   itemCount: expenses.length + 1,
                   itemBuilder: (context, index) {
                     if (index == 0) {
@@ -138,6 +207,11 @@ class ExpensesScreen extends ConsumerWidget {
                           color: AppColors.expense.withValues(alpha: 0.08),
                           child: ListTile(
                             title: const Text('Filtered Total Expenses'),
+                            subtitle: filter.hasDateRange
+                                ? Text(
+                                    '${Formatters.date(filter.startDate!)} – ${Formatters.date(filter.endDate!)}',
+                                  )
+                                : null,
                             trailing: Text(
                               Formatters.currency(total),
                               style: const TextStyle(
@@ -155,8 +229,14 @@ class ExpensesScreen extends ConsumerWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Card(
                         child: ListTile(
+                          leading: IconBadge(
+                            icon: _categoryIcon(exp.category),
+                            color: _categoryColor(exp.category),
+                          ),
                           title: Text(
                             '${exp.category} • ${exp.description}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                           subtitle: Column(
@@ -164,6 +244,8 @@ class ExpensesScreen extends ConsumerWidget {
                             children: [
                               Text(
                                 '${exp.vehicleNumber ?? "General Fleet"} • ${Formatters.date(exp.expenseDate)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 4),
                               SyncBadge(state: exp.syncStatus),
@@ -188,14 +270,29 @@ class ExpensesScreen extends ConsumerWidget {
                                       ),
                                     );
                                   } else if (action == 'delete' && user != null) {
-                                    await ref
-                                        .read(expensesProvider.notifier)
-                                        .deleteExpense(user.id, exp.id);
+                                    final confirm = await showDeleteExpenseDialog(
+                                      context,
+                                      exp,
+                                    );
+                                    if (confirm) {
+                                      await ref
+                                          .read(expensesProvider.notifier)
+                                          .deleteExpense(user.id, exp.id);
+                                    }
                                   }
                                 },
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(value: 'edit', child: Text('Edit')),
-                                  PopupMenuItem(value: 'delete', child: Text('Delete')),
+                                itemBuilder: (_) => [
+                                  appPopupMenuItem(
+                                    value: 'edit',
+                                    icon: Icons.edit_outlined,
+                                    label: 'Edit',
+                                  ),
+                                  appPopupMenuItem(
+                                    value: 'delete',
+                                    icon: Icons.delete_outline_rounded,
+                                    label: 'Delete',
+                                    color: AppColors.expense,
+                                  ),
                                 ],
                               ),
                             ],
@@ -209,6 +306,7 @@ class ExpensesScreen extends ConsumerWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

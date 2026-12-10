@@ -108,6 +108,10 @@ def test_vehicle_invoice_expense_crud_and_cross_user_isolation(test_env):
     assert re.status_code == 201
     assert len(client.get("/api/expenses", headers=headers_a).json()) == 1
     assert client.delete(f"/api/expenses/{exp_id}", headers=headers_b).status_code == 404
+    del_exp = client.delete(f"/api/expenses/{exp_id}", headers=headers_a)
+    assert del_exp.status_code == 200
+    assert del_exp.json()["is_deleted"] is True
+    assert client.get("/api/expenses", headers=headers_a).json() == []
 
 
 def test_sync_backup_pdf_upload_zip_archive_cleanup_and_restore(test_env):
@@ -263,6 +267,13 @@ def test_sync_backup_pdf_upload_zip_archive_cleanup_and_restore(test_env):
     assert rest_start.json()["counts"]["invoices"] == 2
     assert rest_start.json()["counts"]["archives"] == 1
     assert client.get("/api/restore/status", headers=headers_a).status_code == 200
+
+    # 7. Deleting recent invoice removes both Postgres row and cloud PDF from storage
+    del_res = client.delete(f"/api/invoices/{inv_recent_id}", headers=headers_a)
+    assert del_res.status_code == 200
+    assert del_res.json()["is_deleted"] is True
+    assert client.get(f"/api/invoices/{inv_recent_id}", headers=headers_a).status_code == 404
+    assert client.get(f"/api/storage/download/{inv_recent_id}", headers=headers_a).status_code == 404
 
 
 def test_zip_slip_prevention_in_backend_extractor(tmp_path: Path):

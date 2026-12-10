@@ -4,7 +4,7 @@ class AppConstants {
   static const String appName = 'QuickBill';
   static const String appTagline = 'Vehicle Billing & Fleet Management';
   static const String dbName = 'quickbill.db';
-  static const int dbVersion = 1;
+  static const int dbVersion = 2;
 
   static const String pdfFolderName = 'quickbill_pdfs';
   static const String archiveFolderName = 'quickbill_archives';
@@ -33,6 +33,12 @@ class AppConstants {
     'In Trip',
     'Maintenance',
     'Inactive',
+  ];
+
+  static const List<String> dutyTypes = [
+    'Local',
+    'Full Day',
+    'Intercity',
   ];
 
   static const List<String> paymentStatuses = [

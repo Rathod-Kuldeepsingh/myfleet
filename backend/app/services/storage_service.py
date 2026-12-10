@@ -71,7 +71,10 @@ class StorageService:
         if self._supabase is not None:
             folder = "/".join(object_path.split("/")[:-1])
             name = object_path.split("/")[-1]
-            items = self._supabase.storage.from_(bucket).list(folder)
+            items = self._supabase.storage.from_(bucket).list(
+                folder,
+                {"limit": 100, "search": name},
+            )
             return any(item.get("name") == name for item in (items or []))
 
         parts = object_path.split("/")

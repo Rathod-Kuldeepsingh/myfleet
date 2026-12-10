@@ -51,16 +51,16 @@ class VehicleDao {
     });
   }
 
-  Future<void> softDeleteVehicleWithSync(String userId, String vehicleId) async {
+  Future<void> deleteVehicleWithSync(String userId, String vehicleId) async {
     final now = DateTime.now().toUtc().toIso8601String();
     await _dbHelper.runInTransaction((txn) async {
-      await txn.update(
+      await txn.delete(
+        'sync_queue',
+        where: "user_id = ? AND entity_id = ? AND entity_type = 'vehicle'",
+        whereArgs: [userId, vehicleId],
+      );
+      await txn.delete(
         'vehicles',
-        {
-          'is_deleted': 1,
-          'sync_status': SyncState.pending.label,
-          'updated_at': now,
-        },
         where: 'user_id = ? AND id = ?',
         whereArgs: [userId, vehicleId],
       );
@@ -70,7 +70,7 @@ class VehicleDao {
         entityType: 'vehicle',
         entityId: vehicleId,
         operation: 'delete',
-        payload: {'id': vehicleId, 'is_deleted': true, 'updated_at': now},
+        payload: {'id': vehicleId, 'updated_at': now},
       );
     });
   }

@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../domain/entities/storage_restore.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_providers.dart';
+import '../../widgets/app_dialogs.dart';
 
 class SmartStorageScreen extends ConsumerStatefulWidget {
   const SmartStorageScreen({super.key});
@@ -22,34 +24,7 @@ class _SmartStorageScreenState extends ConsumerState<SmartStorageScreen> {
     final user = ref.read(authProvider).user;
     if (user == null) return;
     final currentMb = (user.cloudQuotaBytes / (1024 * 1024)).round();
-    final ctrl = TextEditingController(text: '$currentMb');
-    final newMb = await showDialog<int>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Configure Cloud Storage Quota'),
-        content: TextField(
-          controller: ctrl,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Cloud Quota (MB)',
-            helperText: 'Adjust to match your Supabase plan quota',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final val = int.tryParse(ctrl.text.trim());
-              if (val != null && val >= 50) Navigator.pop(ctx, val);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
+    final newMb = await showQuotaConfigDialog(context, initialMb: currentMb);
     if (newMb != null) {
       final bytes = newMb * 1024 * 1024;
       await ref.read(userDaoProvider).updateQuotaAndRetention(
@@ -100,26 +75,11 @@ class _SmartStorageScreenState extends ConsumerState<SmartStorageScreen> {
             savePath: savePath,
           );
       if (!mounted) return;
-      final confirmCleanup = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Archive Downloaded & Verified'),
-          content: Text(
-            'Saved to:\n$savePath\n\nWould you like to remove the original cloud PDFs included in this archive to reclaim cloud space? Local PDFs will NEVER be deleted.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Keep Cloud PDFs'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Reclaim Cloud Space'),
-            ),
-          ],
-        ),
+      final confirmCleanup = await showReclaimCloudSpaceDialog(
+        context,
+        savePath: savePath,
       );
-      if (confirmCleanup == true) {
+      if (confirmCleanup) {
         await ref.read(apiServiceProvider).cleanupArchivedOriginals(
               archiveId: arch.id,
               confirmedByUser: true,
@@ -164,9 +124,15 @@ class _SmartStorageScreenState extends ConsumerState<SmartStorageScreen> {
             StorageWarningLevel.normal => AppColors.profit,
           };
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
+          return ResponsiveConstrained(
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                context.horizontalPadding,
+                16,
+                context.horizontalPadding,
+                24 + context.safePadding.bottom,
+              ),
+              children: [
               // Usage Overview Card
               Card(
                 child: Padding(
@@ -175,15 +141,18 @@ class _SmartStorageScreenState extends ConsumerState<SmartStorageScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            info.warningLevel.label,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: warningColor,
+                          Expanded(
+                            child: Text(
+                              info.warningLevel.label,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: warningColor,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             '${info.usagePercentage.toStringAsFixed(1)}%',
                             style: TextStyle(
@@ -313,6 +282,7 @@ class _SmartStorageScreenState extends ConsumerState<SmartStorageScreen> {
                   ),
                 ),
             ],
+            ),
           );
         },
       ),
@@ -325,7 +295,10 @@ class _SmartStorageScreenState extends ConsumerState<SmartStorageScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(key, style: const TextStyle(color: Colors.grey)),
+          Expanded(
+            child: Text(key, style: const TextStyle(color: Colors.grey)),
+          ),
+          const SizedBox(width: 12),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
         ],
       ),

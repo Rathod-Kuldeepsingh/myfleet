@@ -1,10 +1,13 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
+from ...core.config import Settings, get_settings
 from ...core.dependencies import get_current_user, get_db_session
 from ...core.security import AuthenticatedUser
 from ...schemas.invoice import InvoiceBase, InvoiceResponse, InvoiceUpsert
 from ...services import invoice_service
+from ...services.storage_service import StorageService
+from .storage import get_storage_service
 
 router = APIRouter(prefix="/api/invoices", tags=["Invoices"])
 
@@ -62,5 +65,13 @@ def delete_invoice(
     invoice_id: str,
     current_user: AuthenticatedUser = Depends(get_current_user),
     db: Session = Depends(get_db_session),
+    settings: Settings = Depends(get_settings),
+    storage: StorageService = Depends(get_storage_service),
 ):
-    return invoice_service.delete_invoice(db, current_user.user_id, invoice_id)
+    return invoice_service.delete_invoice(
+        db,
+        current_user.user_id,
+        invoice_id,
+        storage=storage,
+        settings=settings,
+    )

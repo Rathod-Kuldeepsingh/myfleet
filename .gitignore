@@ -43,3 +43,12 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Python / Backend & Local Runtime Artifacts
+.env
+backend/.env
+backend/.venv/
+backend/local_cloud_storage/
+__pycache__/
+.pytest_cache/
+*.db

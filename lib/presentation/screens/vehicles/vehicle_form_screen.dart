@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_providers.dart';
@@ -91,9 +92,15 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
       appBar: AppBar(
         title: Text(widget.existing == null ? 'Add Vehicle' : 'Edit Vehicle'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
+      body: ResponsiveConstrained(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            context.horizontalPadding,
+            context.hp(0.02, min: 16, max: 24),
+            context.horizontalPadding,
+            24 + context.keyboardInset,
+          ),
+          child: Form(
           key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -121,10 +128,19 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _vehicleType,
-                decoration: const InputDecoration(labelText: 'Vehicle Type'),
+                decoration: const InputDecoration(
+                  labelText: 'Vehicle Type',
+                  prefixIcon: Icon(Icons.category_outlined),
+                ),
                 items: AppConstants.vehicleTypes
-                    .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                    .map(
+                      (t) => DropdownMenuItem(
+                        value: t,
+                        child: Text(t, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) => setState(() => _vehicleType = v ?? _vehicleType),
               ),
@@ -138,24 +154,25 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _status,
-                decoration: const InputDecoration(labelText: 'Vehicle Status'),
+                decoration: const InputDecoration(
+                  labelText: 'Vehicle Status',
+                  prefixIcon: Icon(Icons.verified_outlined),
+                ),
                 items: AppConstants.vehicleStatuses
-                    .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(s, overflow: TextOverflow.ellipsis),
+                      ),
+                    )
                     .toList(),
                 onChanged: (v) => setState(() => _status = v ?? _status),
               ),
               const SizedBox(height: 14),
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(color: Colors.grey.shade300),
-                ),
-                title: const Text('Registration Date'),
-                subtitle: Text(
-                  _regDate != null ? Formatters.date(_regDate!) : 'Tap to select',
-                ),
-                trailing: const Icon(Icons.calendar_today_outlined),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
                 onTap: () async {
                   final picked = await showDatePicker(
                     context: context,
@@ -165,6 +182,16 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
                   );
                   if (picked != null) setState(() => _regDate = picked);
                 },
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Registration Date',
+                    prefixIcon: Icon(Icons.calendar_today_rounded),
+                    suffixIcon: Icon(Icons.edit_calendar_rounded, size: 20),
+                  ),
+                  child: Text(
+                    _regDate != null ? Formatters.date(_regDate!) : 'Tap to select',
+                  ),
+                ),
               ),
               const SizedBox(height: 14),
               TextFormField(
@@ -188,6 +215,7 @@ class _VehicleFormScreenState extends ConsumerState<VehicleFormScreen> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

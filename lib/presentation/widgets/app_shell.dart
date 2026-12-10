@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/utils/responsive.dart';
 import '../providers/app_providers.dart';
 import '../providers/auth_provider.dart';
 import '../screens/dashboard/dashboard_screen.dart';
@@ -43,39 +44,123 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _screens,
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+    final screenSize = MediaQuery.sizeOf(context);
+    final useRail = screenSize.width >= 600;
+    final activeScreen = KeyedSubtree(
+      key: ValueKey(_currentIndex),
+      child: _screens[_currentIndex],
+    );
+
+    // Using Material instead of an outer Scaffold ensures only one Scaffold
+    // registers with ScaffoldMessenger, preventing duplicate SnackBar/FAB Heroes.
+    if (useRail) {
+      return Material(
+        child: Row(
+          children: [
+            NavigationRail(
+              selectedIndex: _currentIndex,
+              extended: context.isExpanded,
+              labelType: context.isExpanded
+                  ? NavigationRailLabelType.none
+                  : NavigationRailLabelType.all,
+              onDestinationSelected: (idx) =>
+                  setState(() => _currentIndex = idx),
+              destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.space_dashboard_outlined),
+                  selectedIcon: Icon(Icons.space_dashboard_rounded),
+                  label: Text('Dashboard'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.local_shipping_outlined),
+                  selectedIcon: Icon(Icons.local_shipping_rounded),
+                  label: Text('Vehicles'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long_rounded),
+                  label: Text('Invoices'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.account_balance_wallet_outlined),
+                  selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+                  label: Text('Expenses'),
+                ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.tune_outlined),
+                  selectedIcon: Icon(Icons.tune_rounded),
+                  label: Text('Settings'),
+                ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: true,
+                child: activeScreen,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final theme = Theme.of(context);
+    return Material(
+      child: Column(
+        children: [
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: activeScreen,
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.directions_car_outlined),
-            selectedIcon: Icon(Icons.directions_car),
-            label: 'Vehicles',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Invoices',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
-            label: 'Expenses',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
+          SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color:
+                  theme.navigationBarTheme.backgroundColor ??
+                  theme.colorScheme.surface,
+            ),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: NavigationBar(
+                height: 56,
+                selectedIndex: _currentIndex,
+                onDestinationSelected: (idx) =>
+                    setState(() => _currentIndex = idx),
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.space_dashboard_outlined),
+                    selectedIcon: Icon(Icons.space_dashboard_rounded),
+                    label: 'Dashboard',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.local_shipping_outlined),
+                    selectedIcon: Icon(Icons.local_shipping_rounded),
+                    label: 'Vehicles',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.receipt_long_outlined),
+                    selectedIcon: Icon(Icons.receipt_long_rounded),
+                    label: 'Invoices',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.account_balance_wallet_outlined),
+                    selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+                    label: 'Expenses',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.tune_outlined),
+                    selectedIcon: Icon(Icons.tune_rounded),
+                    label: 'Settings',
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),

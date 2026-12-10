@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../domain/entities/vehicle.dart';
 import '../../providers/fleet_providers.dart';
 import '../../widgets/summary_card.dart';
@@ -41,9 +42,15 @@ class VehicleDetailScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+      body: ResponsiveConstrained(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            context.horizontalPadding,
+            16,
+            context.horizontalPadding,
+            24 + context.safePadding.bottom,
+          ),
+          children: [
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -70,11 +77,11 @@ class VehicleDetailScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           GridView.count(
-            crossAxisCount: 3,
+            crossAxisCount: context.gridColumns(compact: 3, medium: 3, expanded: 3),
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 8,
-            childAspectRatio: 0.92,
+            childAspectRatio: context.isCompact ? 0.85 : 1.35,
             children: [
               SummaryCard(
                 title: 'Earnings',
@@ -158,6 +165,7 @@ class VehicleDetailScreen extends ConsumerWidget {
               ),
             ),
         ],
+        ),
       ),
     );
   }

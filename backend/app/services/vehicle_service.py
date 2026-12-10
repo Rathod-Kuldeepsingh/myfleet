@@ -3,7 +3,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..models.vehicle import Vehicle
-from ..schemas.vehicle import VehicleUpsert
+from ..schemas.vehicle import VehicleResponse, VehicleUpsert
 
 
 def list_vehicles(db: Session, user_id: str, limit: int = 100, offset: int = 0) -> list[Vehicle]:
@@ -61,12 +61,11 @@ def upsert_vehicle(db: Session, user_id: str, data: VehicleUpsert) -> Vehicle:
     return veh
 
 
-def delete_vehicle(db: Session, user_id: str, vehicle_id: str) -> Vehicle:
+def delete_vehicle(db: Session, user_id: str, vehicle_id: str) -> VehicleResponse:
     veh = db.get(Vehicle, vehicle_id)
     if veh is None or veh.user_id != user_id:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found.")
-    veh.is_deleted = True
-    veh.updated_at = datetime.now(timezone.utc)
+    snapshot = VehicleResponse.model_validate(veh).model_copy(update={"is_deleted": True})
+    db.delete(veh)
     db.commit()
-    db.refresh(veh)
-    return veh
+    return snapshot
