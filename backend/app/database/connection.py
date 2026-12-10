@@ -8,10 +8,21 @@ class Base(DeclarativeBase):
 
 
 def normalize_database_url(database_url: str) -> str:
-    """Normalize Supabase/Render Postgres URLs to use the installed psycopg2 driver."""
+    """Normalize Supabase/Render Postgres URLs to psycopg2 and encode unescaped '@' in passwords."""
     for prefix in ("postgres://", "postgresql://", "postgresql+psycopg://"):
         if database_url.startswith(prefix):
-            return "postgresql+psycopg2://" + database_url[len(prefix) :]
+            database_url = "postgresql+psycopg2://" + database_url[len(prefix) :]
+            break
+
+    if database_url.startswith("postgresql+psycopg2://") and "@" in database_url:
+        scheme, rest = database_url.split("://", 1)
+        if "@" in rest:
+            auth, host_part = rest.rsplit("@", 1)
+            if ":" in auth:
+                user, password = auth.split(":", 1)
+                if "@" in password:
+                    password = password.replace("@", "%40")
+                    database_url = f"{scheme}://{user}:{password}@{host_part}"
     return database_url
 
 
