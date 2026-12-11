@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
+from .common import StrId
 from .expense import ExpenseResponse, ExpenseUpsert
 from .invoice import InvoiceResponse, InvoiceUpsert
 from .vehicle import VehicleResponse, VehicleUpsert
@@ -22,7 +23,7 @@ class SyncPushResponse(BaseModel):
 class ArchiveMetadataResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
+    id: StrId
     archive_name: str
     month_key: str
     pdf_count: int
@@ -44,7 +45,7 @@ class SyncPullResponse(BaseModel):
 class BackupMetadataResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
+    id: StrId
     backup_type: str
     status: str
     items_count: int

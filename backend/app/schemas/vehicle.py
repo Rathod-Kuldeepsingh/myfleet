@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
+from .common import StrId
 
 
 class VehicleBase(BaseModel):
@@ -24,7 +25,7 @@ class VehicleUpsert(VehicleBase):
 class VehicleResponse(VehicleBase):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
-    user_id: str
+    id: StrId
+    user_id: StrId
     created_at: datetime
     updated_at: datetime

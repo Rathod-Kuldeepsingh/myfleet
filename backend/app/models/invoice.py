@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import BigInteger, Boolean, DateTime, Float, ForeignKey, Index, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
-from ..database.connection import Base
+from ..database.connection import Base, StrUUID
 
 
 def utcnow() -> datetime:
@@ -11,8 +11,8 @@ def utcnow() -> datetime:
 class Invoice(Base):
     __tablename__ = "invoices"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     invoice_number: Mapped[str] = mapped_column(String(64), nullable=False)
     invoice_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     customer_name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -20,7 +20,7 @@ class Invoice(Base):
     booked_by: Mapped[str | None] = mapped_column(String(255), nullable=True)
     guest_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     vehicle_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("vehicles.id", ondelete="SET NULL"), nullable=True
+        StrUUID(), ForeignKey("vehicles.id", ondelete="SET NULL"), nullable=True
     )
     vehicle_number: Mapped[str] = mapped_column(String(64), nullable=False)
     vehicle_type: Mapped[str] = mapped_column(String(64), nullable=False, default="Sedan")
@@ -46,7 +46,7 @@ class Invoice(Base):
     payment_method: Mapped[str] = mapped_column(String(64), nullable=False, default="Cash")
     pdf_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     cloud_pdf_path: Mapped[str | None] = mapped_column(String(512), nullable=True)
-    archived_in_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    archived_in_id: Mapped[str | None] = mapped_column(StrUUID(), nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
@@ -61,10 +61,10 @@ class Invoice(Base):
 class Payment(Base):
     __tablename__ = "payments"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     invoice_id: Mapped[str] = mapped_column(
-        String(36), ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False
+        StrUUID(), ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False
     )
     amount: Mapped[float] = mapped_column(Float, nullable=False)
     payment_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

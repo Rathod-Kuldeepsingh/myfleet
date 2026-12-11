@@ -58,7 +58,15 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["Health"])
     def health():
-        return {"status": "ok", "service": settings.app_name}
+        uses_supabase_storage = bool(
+            (settings.supabase_url or "").strip()
+            and (settings.supabase_service_role_key or "").strip()
+        )
+        return {
+            "status": "ok",
+            "service": settings.app_name,
+            "storage_backend": "supabase" if uses_supabase_storage else "local_fallback",
+        }
 
     app.include_router(auth.router)
     app.include_router(vehicles.router)

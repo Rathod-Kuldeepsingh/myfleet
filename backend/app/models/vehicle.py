@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import Boolean, DateTime, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
-from ..database.connection import Base
+from ..database.connection import Base, StrUUID
 
 
 def utcnow() -> datetime:
@@ -11,8 +11,8 @@ def utcnow() -> datetime:
 class Vehicle(Base):
     __tablename__ = "vehicles"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     vehicle_number: Mapped[str] = mapped_column(String(64), nullable=False)
     vehicle_name: Mapped[str] = mapped_column(String(255), nullable=False)
     vehicle_type: Mapped[str] = mapped_column(String(64), nullable=False)

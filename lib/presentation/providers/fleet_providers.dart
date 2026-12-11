@@ -304,6 +304,21 @@ class ManualSyncController extends StateNotifier<AsyncValue<SyncResult?>> {
       return null;
     }
   }
+
+  Future<SyncResult?> reuploadLocalPdfs() async {
+    final user = _ref.read(authProvider).user;
+    if (user == null) return null;
+    final count = await _ref.read(invoiceDaoProvider).requeueAllLocalPdfs(user.id);
+    if (count == 0) {
+      return const SyncResult(
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        message: 'No local PDF files found to upload.',
+      );
+    }
+    return syncNow();
+  }
 }
 
 final storageInfoProvider = FutureProvider<StorageInfo>((ref) async {

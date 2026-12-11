@@ -6,7 +6,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pytest
 from fastapi import HTTPException
+from app.core.config import Settings
 from app.core.security import same_owner
+from app.schemas.expense import ExpenseResponse
+from app.schemas.invoice import InvoiceResponse
+from app.schemas.vehicle import VehicleResponse
+from app.services.storage_service import StorageService
 from app.utils.zip_utils import extract_zip_securely
 from tests.conftest import make_jwt
 
@@ -292,3 +297,107 @@ def test_same_owner_handles_uuid_and_case():
     assert same_owner(USER_A, USER_A) is True
     assert same_owner(USER_B, USER_A) is False
     assert same_owner(None, USER_A) is False
+
+
+def test_storage_service_rejects_local_fallback_when_postgres_configured():
+    cfg = Settings(
+        database_url="postgresql+psycopg2://user:pass@localhost:5432/postgres",
+        supabase_url="https://example.supabase.co",
+        supabase_service_role_key="",
+    )
+    svc = StorageService(cfg)
+    assert svc.uses_supabase is False
+    with pytest.raises(HTTPException) as exc:
+        svc.upload_bytes("quickbill-pdfs", "u/invoices/1.pdf", b"%PDF-1.4", "application/pdf")
+    assert exc.value.status_code == 500
+    assert "SUPABASE_SERVICE_ROLE_KEY" in exc.value.detail
+
+
+def test_response_schemas_accept_raw_uuid_objects():
+    now = datetime.now(timezone.utc)
+    veh_obj = type(
+        "Veh",
+        (),
+        {
+            "id": uuid.uuid4(),
+            "user_id": uuid.uuid4(),
+            "vehicle_number": "GJ01LT0283",
+            "vehicle_name": "Dzire",
+            "vehicle_type": "Sedan",
+            "model": "2024",
+            "registration_date": None,
+            "insurance_details": None,
+            "status": "Active",
+            "is_deleted": False,
+            "created_at": now,
+            "updated_at": now,
+        },
+    )()
+    inv_obj = type(
+        "Inv",
+        (),
+        {
+            "id": uuid.uuid4(),
+            "user_id": uuid.uuid4(),
+            "invoice_number": "1",
+            "invoice_date": now,
+            "customer_name": "Coca Cola",
+            "customer_address": "",
+            "booked_by": None,
+            "guest_name": None,
+            "vehicle_id": uuid.uuid4(),
+            "vehicle_number": "GJ01LT0283",
+            "vehicle_type": "Sedan",
+            "duty_type": "Local",
+            "trip_description": "",
+            "start_datetime": now,
+            "end_datetime": now,
+            "starting_km": 0.0,
+            "closing_km": 0.0,
+            "total_km": 10.0,
+            "per_km_rate": 14.0,
+            "per_hour_rate": 0.0,
+            "local_base_fare": 0.0,
+            "daily_allowance": 0.0,
+            "office_withdrawal": 0.0,
+            "extra_km": 0.0,
+            "extra_hours": 0.0,
+            "extra_hour_rate": 0.0,
+            "toll_and_tax": 0.0,
+            "additional_charges": 0.0,
+            "total_amount": 140.0,
+            "payment_status": "Completed",
+            "payment_method": "Cash",
+            "pdf_size_bytes": 1024,
+            "cloud_pdf_path": None,
+            "archived_in_id": uuid.uuid4(),
+            "is_deleted": False,
+            "created_at": now,
+            "updated_at": now,
+        },
+    )()
+    exp_obj = type(
+        "Exp",
+        (),
+        {
+            "id": uuid.uuid4(),
+            "user_id": uuid.uuid4(),
+            "vehicle_id": uuid.uuid4(),
+            "vehicle_number": "GJ01LT0283",
+            "category": "Fuel",
+            "amount": 500.0,
+            "expense_date": now,
+            "description": "Fuel",
+            "notes": None,
+            "is_deleted": False,
+            "created_at": now,
+            "updated_at": now,
+        },
+    )()
+
+    v_res = VehicleResponse.model_validate(veh_obj)
+    i_res = InvoiceResponse.model_validate(inv_obj)
+    e_res = ExpenseResponse.model_validate(exp_obj)
+    assert isinstance(v_res.id, str)
+    assert isinstance(i_res.user_id, str)
+    assert isinstance(e_res.vehicle_id, str)

@@ -129,6 +129,38 @@ class InvoiceDao {
     });
   }
 
+  Future<int> requeueAllLocalPdfs(String userId) async {
+    final invoices = await getInvoices(userId);
+    final withPdf = invoices
+        .where((inv) => inv.pdfPath != null && inv.pdfPath!.isNotEmpty)
+        .toList();
+    if (withPdf.isEmpty) return 0;
+
+    await _dbHelper.runInTransaction((txn) async {
+      for (final inv in withPdf) {
+        await txn.delete(
+          'sync_queue',
+          where:
+              "user_id = ? AND entity_id = ? AND entity_type = 'pdf' AND status IN ('Pending', 'Failed')",
+          whereArgs: [userId, inv.id],
+        );
+        await _enqueueSync(
+          txn,
+          userId: userId,
+          entityType: 'pdf',
+          entityId: inv.id,
+          operation: 'upload_pdf',
+          payload: {
+            'invoice_id': inv.id,
+            'pdf_path': inv.pdfPath,
+            'invoice_number': inv.invoiceNumber,
+          },
+        );
+      }
+    });
+    return withPdf.length;
+  }
+
   Future<void> updatePdfMetadata({
     required String userId,
     required String invoiceId,

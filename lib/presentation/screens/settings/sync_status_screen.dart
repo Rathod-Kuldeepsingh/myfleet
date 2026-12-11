@@ -56,6 +56,24 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
         title: const Text('Sync & Backup Status'),
         actions: [
           IconButton(
+            tooltip: 'Re-upload Local PDFs',
+            icon: const Icon(Icons.cloud_upload_outlined),
+            onPressed: manualSyncState.isLoading
+                ? null
+                : () async {
+                    final result = await ref
+                        .read(manualSyncControllerProvider.notifier)
+                        .reuploadLocalPdfs();
+                    if (context.mounted && result != null) {
+                      ScaffoldMessenger.of(context)
+                        ..removeCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(content: Text(result.message)),
+                        );
+                    }
+                  },
+          ),
+          IconButton(
             tooltip: 'Sync Now',
             icon: const Icon(Icons.sync),
             onPressed: manualSyncState.isLoading

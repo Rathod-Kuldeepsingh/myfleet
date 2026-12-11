@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
+from .common import StrId
 
 
 class InvoiceBase(BaseModel):
@@ -48,9 +49,9 @@ class InvoiceUpsert(InvoiceBase):
 class InvoiceResponse(InvoiceBase):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
-    user_id: str
-    vehicle_id: Optional[str] = None
-    archived_in_id: Optional[str] = None
+    id: StrId
+    user_id: StrId
+    vehicle_id: Optional[StrId] = None
+    archived_in_id: Optional[StrId] = None
     created_at: datetime
     updated_at: datetime

@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
-from ..database.connection import Base
+from ..database.connection import Base, StrUUID
 
 
 def utcnow() -> datetime:
@@ -11,7 +11,7 @@ def utcnow() -> datetime:
 class UserProfile(Base):
     __tablename__ = "user_profiles"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
     email: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     full_name: Mapped[str] = mapped_column(String(255), nullable=False, default="Fleet Manager")
     company_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
@@ -26,13 +26,13 @@ class UserProfile(Base):
 class Driver(Base):
     __tablename__ = "drivers"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str] = mapped_column(String(50), nullable=False, default="")
     license_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
     vehicle_id: Mapped[str | None] = mapped_column(
-        String(36), ForeignKey("vehicles.id", ondelete="SET NULL"), nullable=True
+        StrUUID(), ForeignKey("vehicles.id", ondelete="SET NULL"), nullable=True
     )
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="Active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

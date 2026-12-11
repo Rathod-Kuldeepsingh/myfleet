@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
-from ..database.connection import Base
+from ..database.connection import Base, StrUUID
 
 
 def utcnow() -> datetime:
@@ -11,8 +11,8 @@ def utcnow() -> datetime:
 class BackupMetadata(Base):
     __tablename__ = "backup_metadata"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     backup_type: Mapped[str] = mapped_column(String(64), nullable=False, default="sync")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="Completed")
     items_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -25,8 +25,8 @@ class BackupMetadata(Base):
 class ArchiveMetadata(Base):
     __tablename__ = "archive_metadata"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     archive_name: Mapped[str] = mapped_column(String(255), nullable=False)
     month_key: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
     pdf_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -42,8 +42,8 @@ class ArchiveMetadata(Base):
 class SyncHistory(Base):
     __tablename__ = "sync_history"
 
-    id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    user_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    id: Mapped[str] = mapped_column(StrUUID(), primary_key=True)
+    user_id: Mapped[str] = mapped_column(StrUUID(), nullable=False, index=True)
     direction: Mapped[str] = mapped_column(String(32), nullable=False)  # push | pull
     vehicles_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     invoices_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

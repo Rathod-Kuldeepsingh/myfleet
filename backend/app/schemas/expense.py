@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
+from .common import StrId
 
 
 class ExpenseBase(BaseModel):
@@ -24,8 +25,8 @@ class ExpenseUpsert(ExpenseBase):
 class ExpenseResponse(ExpenseBase):
     model_config = ConfigDict(from_attributes=True)
 
-    id: str
-    user_id: str
-    vehicle_id: Optional[str] = None
+    id: StrId
+    user_id: StrId
+    vehicle_id: Optional[StrId] = None
     created_at: datetime
     updated_at: datetime

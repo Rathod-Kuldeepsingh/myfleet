@@ -1,10 +1,27 @@
-from sqlalchemy import create_engine
+from sqlalchemy import String, TypeDecorator, create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 from ..core.config import get_settings
 
 
 class Base(DeclarativeBase):
     pass
+
+
+class StrUUID(TypeDecorator):
+    """Coerces PostgreSQL UUID values to str on read/bind while keeping VARCHAR(36) on SQLite."""
+
+    impl = String(36)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        return str(value)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        return str(value)
 
 
 def normalize_database_url(database_url: str) -> str:

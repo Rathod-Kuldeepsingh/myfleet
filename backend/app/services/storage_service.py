@@ -12,17 +12,24 @@ class StorageService:
     def __init__(self, settings: Settings):
         self.settings = settings
         self._supabase: Optional[Client] = None
-        if settings.supabase_url and settings.supabase_service_role_key:
-            self._supabase = create_client(
-                settings.supabase_url,
-                settings.supabase_service_role_key,
-            )
+        url = (settings.supabase_url or "").strip()
+        service_key = (settings.supabase_service_role_key or "").strip()
+        if url and service_key:
+            self._supabase = create_client(url, service_key)
 
     @property
     def uses_supabase(self) -> bool:
         return self._supabase is not None
 
     def _bucket_root(self, bucket: str) -> Path:
+        if not (self.settings.database_url or "").strip().startswith("sqlite"):
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=(
+                    "Supabase Storage is not configured on backend: "
+                    "set SUPABASE_SERVICE_ROLE_KEY in environment variables."
+                ),
+            )
         root = Path(self.settings.local_storage_fallback_dir) / sanitize_identifier(bucket, "bucket")
         root.mkdir(parents=True, exist_ok=True)
         return root
