@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pytest
 from fastapi import HTTPException
+from app.core.security import same_owner
 from app.utils.zip_utils import extract_zip_securely
 from tests.conftest import make_jwt
 
@@ -283,3 +284,11 @@ def test_zip_slip_prevention_in_backend_extractor(tmp_path: Path):
     with pytest.raises(HTTPException) as exc:
         extract_zip_securely(buf.getvalue(), tmp_path / "extract")
     assert exc.value.status_code == 400
+
+
+def test_same_owner_handles_uuid_and_case():
+    uid = uuid.UUID(USER_A)
+    assert same_owner(uid, USER_A.upper()) is True
+    assert same_owner(USER_A, USER_A) is True
+    assert same_owner(USER_B, USER_A) is False
+    assert same_owner(None, USER_A) is False

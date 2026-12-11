@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from ..core.security import same_owner
 from ..models.expense import Expense
 from ..models.vehicle import Vehicle
 from ..schemas.expense import ExpenseResponse, ExpenseUpsert
@@ -29,7 +30,7 @@ def _resolve_valid_vehicle_id(db: Session, user_id: str, vehicle_id) -> str | No
         return None
     vid = str(vehicle_id)
     veh = db.get(Vehicle, vid)
-    if veh is None or veh.user_id != user_id:
+    if veh is None or not same_owner(veh.user_id, user_id):
         return None
     return vid
 
@@ -41,7 +42,7 @@ def upsert_expense(db: Session, user_id: str, data: ExpenseUpsert) -> Expense:
     safe_vehicle_id = _resolve_valid_vehicle_id(db, user_id, data.vehicle_id)
 
     if existing is not None:
-        if existing.user_id != user_id:
+        if not same_owner(existing.user_id, user_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: expense belongs to another user.",
@@ -81,7 +82,7 @@ def upsert_expense(db: Session, user_id: str, data: ExpenseUpsert) -> Expense:
 
 def delete_expense(db: Session, user_id: str, expense_id: str) -> ExpenseResponse:
     exp = db.get(Expense, expense_id)
-    if exp is None or exp.user_id != user_id:
+    if exp is None or not same_owner(exp.user_id, user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found.")
     snapshot = ExpenseResponse.model_validate(exp).model_copy(update={"is_deleted": True})
     db.delete(exp)

@@ -19,6 +19,13 @@ class AuthenticatedUser:
     role: str = "authenticated"
 
 
+def same_owner(owner_id: object, user_id: str) -> bool:
+    """Compare stored UUID/string owner IDs case-insensitively across Postgres UUID and JWT sub."""
+    if owner_id is None:
+        return False
+    return str(owner_id).strip().lower() == str(user_id).strip().lower()
+
+
 class SupabaseJWTVerifier:
     """Verifies Supabase JWT access tokens and extracts the authenticated user ID (`sub`)."""
 

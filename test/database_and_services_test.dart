@@ -14,6 +14,7 @@ import 'package:myfleet/data/remote/quickbill_api_service.dart';
 import 'package:myfleet/core/network/api_client.dart';
 import 'package:myfleet/domain/entities/expense.dart';
 import 'package:myfleet/domain/entities/invoice.dart';
+import 'package:myfleet/domain/entities/sync_backup.dart';
 import 'package:myfleet/domain/entities/user_profile.dart';
 import 'package:myfleet/domain/entities/vehicle.dart';
 import 'package:myfleet/services/pdf_service.dart';
@@ -264,6 +265,57 @@ void main() {
         await tempDir.delete(recursive: true);
       }
     }
+  });
+
+  test('SyncDao deletes single backup history entry and clears per-user backup history', () async {
+    final now = DateTime.now();
+    await syncDao.insertBackupHistory(
+      BackupRecord(
+        id: 'bk-a1',
+        userId: userA,
+        backupType: 'auto_sync',
+        status: 'Completed',
+        itemsCount: 2,
+        totalBytes: 1024,
+        createdAt: now.subtract(const Duration(minutes: 2)),
+      ),
+    );
+    await syncDao.insertBackupHistory(
+      BackupRecord(
+        id: 'bk-a2',
+        userId: userA,
+        backupType: 'auto_sync',
+        status: 'Partial',
+        createdAt: now.subtract(const Duration(minutes: 1)),
+      ),
+    );
+    await syncDao.insertBackupHistory(
+      BackupRecord(
+        id: 'bk-b1',
+        userId: userB,
+        backupType: 'manual',
+        status: 'Completed',
+        createdAt: now,
+      ),
+    );
+
+    expect((await syncDao.getBackupHistory(userA)).length, 2);
+    expect((await syncDao.getBackupHistory(userB)).length, 1);
+
+    // Deleting another user's record id must not affect userB
+    await syncDao.deleteBackupHistoryItem(userA, 'bk-b1');
+    expect((await syncDao.getBackupHistory(userB)).length, 1);
+
+    // Delete single record for userA
+    await syncDao.deleteBackupHistoryItem(userA, 'bk-a1');
+    final afterSingle = await syncDao.getBackupHistory(userA);
+    expect(afterSingle.length, 1);
+    expect(afterSingle.single.id, 'bk-a2');
+
+    // Clear all backup history for userA without touching userB
+    await syncDao.clearBackupHistory(userA);
+    expect(await syncDao.getBackupHistory(userA), isEmpty);
+    expect((await syncDao.getBackupHistory(userB)).single.id, 'bk-b1');
   });
 
   test('Dashboard calculates Completed Revenue, Total Expenses, Net Profit, and Pending', () async {

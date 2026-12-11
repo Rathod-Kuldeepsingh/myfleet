@@ -413,6 +413,45 @@ Future<bool> showReclaimCloudSpaceDialog(
   return result == true;
 }
 
+Future<bool> showClearBackupHistoryDialog(
+  BuildContext context, {
+  required int count,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => _StyledAlertDialog(
+      icon: Icons.delete_sweep_rounded,
+      accentColor: AppColors.expense,
+      title: 'Clear Backup History?',
+      confirmLabel: 'Clear All',
+      confirmIcon: Icons.delete_outline_rounded,
+      onCancel: () => Navigator.of(ctx).pop(false),
+      onConfirm: () => Navigator.of(ctx).pop(true),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _summaryCard(
+            ctx,
+            heading: '$count Sync Log Entry${count == 1 ? '' : ' Entries'}',
+            leftMeta: 'Local sync & backup log history',
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'This clears the backup log list from this device only. Your invoices, vehicles, expenses, and PDFs are not affected.',
+            textAlign: TextAlign.center,
+            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+          ),
+        ],
+      ),
+    ),
+  );
+  return result == true;
+}
+
 /// Compact, uniformly spaced PopupMenuItem used across Vehicles, Invoices,
 /// Expenses, and PDF Preview menus.
 PopupMenuItem<String> appPopupMenuItem({

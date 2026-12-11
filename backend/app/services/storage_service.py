@@ -31,11 +31,17 @@ class StorageService:
         clean_parts = [sanitize_identifier(p.replace(".", "_"), "path") if "/" not in p else p for p in []]
         _ = clean_parts  # keep linter happy
         if self._supabase is not None:
-            self._supabase.storage.from_(bucket).upload(
-                path=object_path,
-                file=data,
-                file_options={"content-type": content_type, "upsert": "true"},
-            )
+            try:
+                self._supabase.storage.from_(bucket).upload(
+                    path=object_path,
+                    file=data,
+                    file_options={"content-type": content_type, "upsert": "true"},
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Cloud storage upload failed ({bucket}): {exc}",
+                ) from exc
             return object_path
 
         parts = object_path.split("/")
@@ -46,7 +52,13 @@ class StorageService:
 
     def download_bytes(self, bucket: str, object_path: str) -> bytes:
         if self._supabase is not None:
-            return self._supabase.storage.from_(bucket).download(object_path)
+            try:
+                return self._supabase.storage.from_(bucket).download(object_path)
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Cloud storage download failed ({bucket}): {exc}",
+                ) from exc
 
         parts = object_path.split("/")
         target = resolve_safe_path(self._bucket_root(bucket), *parts)
@@ -71,10 +83,16 @@ class StorageService:
         if self._supabase is not None:
             folder = "/".join(object_path.split("/")[:-1])
             name = object_path.split("/")[-1]
-            items = self._supabase.storage.from_(bucket).list(
-                folder,
-                {"limit": 100, "search": name},
-            )
+            try:
+                items = self._supabase.storage.from_(bucket).list(
+                    folder,
+                    {"limit": 100, "search": name},
+                )
+            except Exception as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_502_BAD_GATEWAY,
+                    detail=f"Cloud storage verification failed ({bucket}): {exc}",
+                ) from exc
             return any(item.get("name") == name for item in (items or []))
 
         parts = object_path.split("/")

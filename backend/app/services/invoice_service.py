@@ -3,6 +3,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from ..core.config import Settings
+from ..core.security import same_owner
 from ..models.invoice import Invoice
 from ..models.vehicle import Vehicle
 from ..schemas.invoice import InvoiceResponse, InvoiceUpsert
@@ -31,7 +32,7 @@ def get_invoice(db: Session, user_id: str, invoice_id: str) -> Invoice:
     inv = db.get(Invoice, invoice_id)
     if inv is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found.")
-    if inv.user_id != user_id:
+    if not same_owner(inv.user_id, user_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: invoice belongs to another user.",
@@ -44,7 +45,7 @@ def _resolve_valid_vehicle_id(db: Session, user_id: str, vehicle_id) -> str | No
         return None
     vid = str(vehicle_id)
     veh = db.get(Vehicle, vid)
-    if veh is None or veh.user_id != user_id:
+    if veh is None or not same_owner(veh.user_id, user_id):
         return None
     return vid
 
@@ -56,7 +57,7 @@ def upsert_invoice(db: Session, user_id: str, data: InvoiceUpsert) -> Invoice:
     safe_vehicle_id = _resolve_valid_vehicle_id(db, user_id, data.vehicle_id)
 
     if existing is not None:
-        if existing.user_id != user_id:
+        if not same_owner(existing.user_id, user_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: invoice belongs to another user.",

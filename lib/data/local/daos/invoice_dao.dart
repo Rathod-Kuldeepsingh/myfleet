@@ -97,6 +97,13 @@ class InvoiceDao {
         invoice.toMap(),
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
+      await txn.delete(
+        'sync_queue',
+        where: enqueuePdfUpload
+            ? "user_id = ? AND entity_id = ? AND entity_type IN ('invoice', 'pdf') AND status IN ('Pending', 'Failed')"
+            : "user_id = ? AND entity_id = ? AND entity_type = 'invoice' AND status IN ('Pending', 'Failed')",
+        whereArgs: [invoice.userId, invoice.id],
+      );
       await _enqueueSync(
         txn,
         userId: invoice.userId,

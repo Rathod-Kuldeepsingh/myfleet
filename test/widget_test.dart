@@ -6,11 +6,13 @@ import 'package:lottie/lottie.dart';
 import 'package:myfleet/app.dart';
 import 'package:myfleet/core/utils/responsive.dart';
 import 'package:myfleet/data/local/daos/invoice_dao.dart';
+import 'package:myfleet/data/local/daos/sync_dao.dart';
 import 'package:myfleet/data/remote/supabase_auth_service.dart';
 import 'package:myfleet/domain/entities/dashboard_summary.dart';
 import 'package:myfleet/domain/entities/expense.dart';
 import 'package:myfleet/domain/entities/invoice.dart';
 import 'package:myfleet/domain/entities/storage_restore.dart';
+import 'package:myfleet/domain/entities/sync_backup.dart';
 import 'package:myfleet/domain/entities/user_profile.dart';
 import 'package:myfleet/domain/entities/vehicle.dart';
 import 'package:myfleet/presentation/providers/app_providers.dart';
@@ -19,6 +21,7 @@ import 'package:myfleet/presentation/providers/fleet_providers.dart';
 import 'package:myfleet/presentation/screens/invoices/invoice_detail_screen.dart';
 import 'package:myfleet/presentation/screens/invoices/invoice_form_screen.dart';
 import 'package:myfleet/presentation/screens/settings/settings_screen.dart';
+import 'package:myfleet/presentation/screens/settings/sync_status_screen.dart';
 import 'package:myfleet/presentation/screens/splash/splash_screen.dart';
 import 'package:myfleet/presentation/widgets/app_shell.dart';
 
@@ -48,6 +51,18 @@ class _FakeAuthService implements SupabaseAuthService {
 class _FakeInvoiceDao implements InvoiceDao {
   @override
   Future<String> generateNextInvoiceNumber(String userId) async => '1';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _FakeSyncDao implements SyncDao {
+  final List<String> deletedHistoryIds = [];
+
+  @override
+  Future<void> deleteBackupHistoryItem(String userId, String recordId) async {
+    deletedHistoryIds.add(recordId);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -561,5 +576,72 @@ void main() {
     expect(origin.top, greaterThanOrEqualTo(0));
     expect(origin.right, lessThanOrEqualTo(402));
     expect(origin.bottom, lessThanOrEqualTo(874));
+  });
+
+  testWidgets('SyncStatusScreen deletes backup history item on horizontal swipe', (
+    WidgetTester tester,
+  ) async {
+    final now = DateTime.now();
+    final testUser = UserProfile(
+      id: 'test-user-id',
+      email: 'fleet@quickbill.app',
+      fullName: 'Fleet Manager',
+      createdAt: now,
+      updatedAt: now,
+    );
+    final fakeSyncDao = _FakeSyncDao();
+    final records = [
+      BackupRecord(
+        id: 'log-swipe-1',
+        userId: 'test-user-id',
+        backupType: 'auto_sync',
+        status: 'Partial',
+        itemsCount: 0,
+        totalBytes: 21197,
+        createdAt: now,
+      ),
+      BackupRecord(
+        id: 'log-keep-2',
+        userId: 'test-user-id',
+        backupType: 'manual',
+        status: 'Completed',
+        itemsCount: 3,
+        totalBytes: 4096,
+        createdAt: now.subtract(const Duration(minutes: 5)),
+      ),
+    ];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authServiceProvider.overrideWithValue(_FakeAuthService()),
+          authProvider.overrideWith((ref) => _TestAuthNotifier(testUser)),
+          syncDaoProvider.overrideWithValue(fakeSyncDao),
+          syncStatusProvider.overrideWith(
+            (ref) async => SyncStatusOverview(
+              pendingCount: 0,
+              queueItems: const [],
+              history: records
+                  .where((r) => !fakeSyncDao.deletedHistoryIds.contains(r.id))
+                  .toList(),
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: SyncStatusScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Backup History (2)'), findsOneWidget);
+    expect(find.text('auto_sync • Partial'), findsOneWidget);
+    expect(find.text('manual • Completed'), findsOneWidget);
+
+    await tester.drag(find.text('auto_sync • Partial'), const Offset(-500, 0));
+    await tester.pumpAndSettle();
+
+    expect(fakeSyncDao.deletedHistoryIds, ['log-swipe-1']);
+    expect(find.text('Backup History (1)'), findsOneWidget);
+    expect(find.text('auto_sync • Partial'), findsNothing);
+    expect(find.text('manual • Completed'), findsOneWidget);
   });
 }

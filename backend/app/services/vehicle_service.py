@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from ..core.security import same_owner
 from ..models.vehicle import Vehicle
 from ..schemas.vehicle import VehicleResponse, VehicleUpsert
 
@@ -23,7 +24,7 @@ def upsert_vehicle(db: Session, user_id: str, data: VehicleUpsert) -> Vehicle:
     now = datetime.now(timezone.utc)
 
     if existing is not None:
-        if existing.user_id != user_id:
+        if not same_owner(existing.user_id, user_id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Access denied: vehicle belongs to another user.",
@@ -63,7 +64,7 @@ def upsert_vehicle(db: Session, user_id: str, data: VehicleUpsert) -> Vehicle:
 
 def delete_vehicle(db: Session, user_id: str, vehicle_id: str) -> VehicleResponse:
     veh = db.get(Vehicle, vehicle_id)
-    if veh is None or veh.user_id != user_id:
+    if veh is None or not same_owner(veh.user_id, user_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle not found.")
     snapshot = VehicleResponse.model_validate(veh).model_copy(update={"is_deleted": True})
     db.delete(veh)

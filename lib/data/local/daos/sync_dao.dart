@@ -96,4 +96,22 @@ class SyncDao {
     );
     return rows.map(BackupRecord.fromMap).toList();
   }
+
+  Future<void> deleteBackupHistoryItem(String userId, String recordId) async {
+    final db = await _dbHelper.database;
+    await db.delete(
+      'backup_history',
+      where: 'user_id = ? AND id = ?',
+      whereArgs: [userId, recordId],
+    );
+  }
+
+  Future<void> clearBackupHistory(String userId) async {
+    final db = await _dbHelper.database;
+    await db.delete(
+      'backup_history',
+      where: 'user_id = ?',
+      whereArgs: [userId],
+    );
+  }
 }
