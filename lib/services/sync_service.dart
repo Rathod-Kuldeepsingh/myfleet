@@ -303,10 +303,27 @@ class SyncService {
             continue;
           }
           totalBytes += await file.length();
-          final uploadResp = await _apiService.uploadInvoicePdf(
-            invoiceId: item.entityId,
-            pdfFile: file,
-          );
+          Map<String, dynamic> uploadResp;
+          try {
+            uploadResp = await _apiService.uploadInvoicePdf(
+              invoiceId: item.entityId,
+              pdfFile: file,
+            );
+          } on NetworkException catch (e) {
+            if (e.statusCode != 404) rethrow;
+            // Invoice metadata missing on cloud: push local invoice first, then retry PDF upload.
+            final localInv = await _invoiceDao.getInvoiceById(userId, item.entityId);
+            if (localInv == null) rethrow;
+            await _apiService.pushSync(
+              vehicles: const [],
+              invoices: [localInv.toApiJson()],
+              expenses: const [],
+            );
+            uploadResp = await _apiService.uploadInvoicePdf(
+              invoiceId: item.entityId,
+              pdfFile: file,
+            );
+          }
           final cloudPath = uploadResp['cloud_path'] as String?;
           await _invoiceDao.updateSyncStatus(
             userId,

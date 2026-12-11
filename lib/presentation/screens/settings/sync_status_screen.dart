@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../domain/entities/sync_backup.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/fleet_providers.dart';
@@ -18,6 +20,18 @@ class SyncStatusScreen extends ConsumerStatefulWidget {
 
 class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
   final Set<String> _dismissedHistoryIds = <String>{};
+
+  String _queueItemTitle(SyncQueueItem item) {
+    final base = '${item.entityType.toUpperCase()} • ${item.operation}';
+    if (item.entityType != 'pdf') return base;
+    try {
+      final decoded = jsonDecode(item.payloadJson);
+      if (decoded is Map && decoded['invoice_number'] != null) {
+        return 'PDF (#${decoded['invoice_number']}) • ${item.operation}';
+      }
+    } catch (_) {}
+    return base;
+  }
 
   Future<void> _deleteSingleLog(String userId, String recordId) async {
     await ref.read(syncDaoProvider).deleteBackupHistoryItem(userId, recordId);
@@ -107,7 +121,7 @@ class _SyncStatusScreenState extends ConsumerState<SyncStatusScreen> {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Card(
                         child: ListTile(
-                          title: Text('${item.entityType.toUpperCase()} • ${item.operation}'),
+                          title: Text(_queueItemTitle(item)),
                           subtitle: Text(
                             item.lastError != null
                                 ? 'Retries: ${item.retryCount} • ${item.lastError}'
