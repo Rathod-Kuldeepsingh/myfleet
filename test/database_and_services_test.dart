@@ -529,4 +529,47 @@ void main() {
       }
     }
   });
+
+  test('PdfService resolves PDF when iOS container path changes', () async {
+    final tempDocs = await Directory.systemTemp.createTemp('qb_ios_container_');
+    try {
+      final pdfSvc = PdfService(documentsDirectoryProvider: () async => tempDocs);
+      final now = DateTime.now();
+      final invoice = Invoice(
+        id: '08b19b17-9ee9-4d1d-8e95-7b5adcb782a1',
+        userId: userA,
+        invoiceNumber: '3',
+        invoiceDate: now,
+        customerName: 'Relocated Customer',
+        customerAddress: 'Surat',
+        vehicleNumber: 'GJ01LT0283',
+        vehicleType: 'Sedan',
+        startDateTime: now.subtract(const Duration(hours: 2)),
+        endDateTime: now,
+        totalKm: 20,
+        perKmRate: 15,
+        totalAmount: 300,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final saved = await pdfSvc.saveInvoicePdf(invoice);
+      expect(await File(saved.path).exists(), isTrue);
+
+      const staleContainerPath =
+          '/Containers/Data/Application/OLD-UUID/Documents/quickbill_pdfs/user-a/3_08b19b17-9ee9-4d1d-8e95-7b5adcb782a1.pdf';
+      final resolved = await pdfSvc.resolveInvoicePdfFile(
+        userA,
+        invoice.id,
+        storedPath: staleContainerPath,
+        invoiceNumber: invoice.invoiceNumber,
+      );
+      expect(resolved, isNotNull);
+      expect(resolved!.path, saved.path);
+    } finally {
+      if (await tempDocs.exists()) {
+        await tempDocs.delete(recursive: true);
+      }
+    }
+  });
 }

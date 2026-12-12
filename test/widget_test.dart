@@ -18,6 +18,8 @@ import 'package:myfleet/domain/entities/vehicle.dart';
 import 'package:myfleet/presentation/providers/app_providers.dart';
 import 'package:myfleet/presentation/providers/auth_provider.dart';
 import 'package:myfleet/presentation/providers/fleet_providers.dart';
+import 'package:myfleet/presentation/screens/auth/login_screen.dart';
+import 'package:myfleet/presentation/screens/auth/register_screen.dart';
 import 'package:myfleet/presentation/screens/invoices/invoice_detail_screen.dart';
 import 'package:myfleet/presentation/screens/invoices/invoice_form_screen.dart';
 import 'package:myfleet/presentation/screens/settings/settings_screen.dart';
@@ -643,5 +645,39 @@ void main() {
     expect(find.text('Backup History (1)'), findsOneWidget);
     expect(find.text('auto_sync • Partial'), findsNothing);
     expect(find.text('manual • Completed'), findsOneWidget);
+  });
+
+  testWidgets('LoginScreen and RegisterScreen render cleanly on 360px phone', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authServiceProvider.overrideWithValue(_FakeAuthService()),
+        ],
+        child: const MaterialApp(home: LoginScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('QuickBill'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+
+    final createAccountFinder = find.text('Create Account');
+    await tester.ensureVisible(createAccountFinder);
+    await tester.tap(createAccountFinder);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    expect(find.text('Join QuickBill'), findsOneWidget);
+    expect(find.text('OWNER & AGENCY DETAILS'), findsOneWidget);
+    expect(find.text('ACCOUNT CREDENTIALS'), findsOneWidget);
+    expect(find.text('Register & Continue'), findsOneWidget);
   });
 }

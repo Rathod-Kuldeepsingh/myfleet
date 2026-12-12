@@ -33,9 +33,9 @@ class _StyledAlertDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isLight = theme.brightness == Brightness.light;
-    final dialogBg = isLight ? Colors.white : AppColors.darkSurface;
+    final dialogBg = isLight ? AppColors.lightSurface : AppColors.darkSurface;
     final borderColor =
-        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF263348);
+        isLight ? const Color(0xFFDFDFC2) : const Color(0xFF3D3E36);
 
     return AlertDialog(
       backgroundColor: dialogBg,

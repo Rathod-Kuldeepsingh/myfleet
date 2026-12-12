@@ -36,11 +36,14 @@ class VehiclesScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Fleet Vehicles'),
         actions: [
-          IconButton(
-            tooltip: 'Add Vehicle',
-            icon: const Icon(Icons.add),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const VehicleFormScreen()),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton.filledTonal(
+              tooltip: 'Add Vehicle',
+              icon: const Icon(Icons.add_rounded),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const VehicleFormScreen()),
+              ),
             ),
           ),
         ],
@@ -50,7 +53,7 @@ class VehiclesScreen extends ConsumerWidget {
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const VehicleFormScreen()),
         ),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Add Vehicle'),
       ),
       body: vehiclesAsync.when(
@@ -112,19 +115,36 @@ class VehiclesScreen extends ConsumerWidget {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              v.status,
-                              style: const TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                          Builder(
+                            builder: (context) {
+                              final lower = v.status.toLowerCase();
+                              final statusColor = lower == 'active'
+                                  ? AppColors.profit
+                                  : (lower == 'maintenance'
+                                      ? AppColors.warning
+                                      : AppColors.info);
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withValues(alpha: 0.11),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: statusColor.withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Text(
+                                  v.status,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                           SyncBadge(state: v.syncStatus),
                         ],

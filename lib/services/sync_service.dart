@@ -7,10 +7,12 @@ import '../core/errors/app_exception.dart';
 import '../data/local/daos/expense_dao.dart';
 import '../data/local/daos/invoice_dao.dart';
 import '../data/local/daos/sync_dao.dart';
+import '../data/local/daos/user_dao.dart';
 import '../data/local/daos/vehicle_dao.dart';
 import '../data/remote/quickbill_api_service.dart';
 import '../domain/entities/sync_backup.dart';
 import '../domain/entities/vehicle.dart';
+import 'pdf_service.dart';
 
 class SyncResult {
   final int processed;
@@ -34,6 +36,8 @@ class SyncService {
   final QuickBillApiService _apiService;
   final Future<String?> Function() _tokenProvider;
   final Connectivity _connectivity;
+  final PdfService _pdfService;
+  final UserDao? _userDao;
   final Uuid _uuid = const Uuid();
 
   bool _isRunning = false;
@@ -47,8 +51,12 @@ class SyncService {
     required this._apiService,
     required this._tokenProvider,
     Connectivity? connectivity,
+    PdfService? pdfService,
+    UserDao? userDao,
   }) : _vehicleDao = vehicleDao,
-       _connectivity = connectivity ?? Connectivity();
+       _connectivity = connectivity ?? Connectivity(),
+       _pdfService = pdfService ?? PdfService(),
+       _userDao = userDao;
 
   bool get isRunning => _isRunning;
 
@@ -286,13 +294,30 @@ class SyncService {
         try {
           final payload = jsonDecode(item.payloadJson) as Map<String, dynamic>;
           final pdfPath = payload['pdf_path'] as String?;
+          final invoiceNumber = payload['invoice_number'] as String?;
           if (pdfPath == null || pdfPath.isEmpty) {
             await _syncDao.markQueueItemStatus(item.id, SyncState.synced);
             succeeded++;
             continue;
           }
-          final file = File(pdfPath);
-          if (!await file.exists()) {
+          File? file = await _pdfService.resolveInvoicePdfFile(
+            userId,
+            item.entityId,
+            storedPath: pdfPath,
+            invoiceNumber: invoiceNumber,
+          );
+          if (file == null) {
+            final localInv = await _invoiceDao.getInvoiceById(userId, item.entityId);
+            if (localInv != null) {
+              final owner = await _userDao?.getUserById(userId);
+              final generated = await _pdfService.saveInvoicePdf(
+                localInv,
+                owner: owner,
+              );
+              file = File(generated.path);
+            }
+          }
+          if (file == null || !await file.exists()) {
             await _syncDao.markQueueItemStatus(
               item.id,
               SyncState.failed,
@@ -302,7 +327,16 @@ class SyncService {
             failed++;
             continue;
           }
-          totalBytes += await file.length();
+          final fileLen = await file.length();
+          if (file.path != pdfPath) {
+            await _invoiceDao.updatePdfMetadata(
+              userId: userId,
+              invoiceId: item.entityId,
+              pdfPath: file.path,
+              pdfSizeBytes: fileLen,
+            );
+          }
+          totalBytes += fileLen;
           Map<String, dynamic> uploadResp;
           try {
             uploadResp = await _apiService.uploadInvoicePdf(

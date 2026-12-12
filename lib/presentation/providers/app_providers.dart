@@ -72,6 +72,8 @@ final syncServiceProvider = Provider<SyncService>((ref) {
     expenseDao: ref.watch(expenseDaoProvider),
     apiService: ref.watch(apiServiceProvider),
     tokenProvider: authService.getAccessToken,
+    pdfService: ref.watch(pdfServiceProvider),
+    userDao: ref.watch(userDaoProvider),
   );
   ref.onDispose(service.dispose);
   return service;

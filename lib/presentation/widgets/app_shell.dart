@@ -117,12 +117,17 @@ class _AppShellState extends ConsumerState<AppShell> {
               child: activeScreen,
             ),
           ),
-          SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(
               color:
                   theme.navigationBarTheme.backgroundColor ??
                   theme.colorScheme.surface,
+              border: Border(
+                top: BorderSide(
+                  color: theme.colorScheme.outlineVariant,
+                  width: 0.8,
+                ),
+              ),
             ),
             child: MediaQuery.removePadding(
               context: context,

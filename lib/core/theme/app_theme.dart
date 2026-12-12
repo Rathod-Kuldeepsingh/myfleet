@@ -9,43 +9,50 @@ class AppTheme {
 
   static ThemeData _buildTheme(Brightness brightness) {
     final isLight = brightness == Brightness.light;
-    final primaryColor = isLight ? AppColors.primary : const Color(0xFF60A5FA);
+    final primaryColor = isLight ? AppColors.charcoal : AppColors.beige;
+    final onPrimaryColor = isLight ? AppColors.beige : AppColors.charcoal;
     final secondaryColor =
-        isLight ? AppColors.secondary : const Color(0xFF34D399);
+        isLight ? AppColors.secondary : const Color(0xFF7BAE84);
     final tertiaryColor =
-        isLight ? AppColors.tertiary : const Color(0xFFFBBF24);
+        isLight ? AppColors.tertiary : const Color(0xFFE0A96D);
 
     final scaffoldBg =
-        isLight ? const Color(0xFFF1F5F9) : AppColors.darkBackground;
-    final surfaceBg = isLight ? Colors.white : AppColors.darkSurface;
+        isLight ? AppColors.lightBackground : AppColors.darkBackground;
+    final surfaceBg = isLight ? AppColors.lightSurface : AppColors.darkSurface;
     final surfaceHigh =
-        isLight ? const Color(0xFFF1F5F9) : AppColors.darkSurfaceVariant;
+        isLight ? const Color(0xFFEEEECE) : AppColors.darkSurfaceVariant;
     final surfaceHighest =
-        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF263348);
+        isLight ? const Color(0xFFE3E3C4) : const Color(0xFF3D3E36);
     final borderColor =
-        isLight ? const Color(0xFFE2E8F0) : const Color(0xFF263348);
+        isLight ? const Color(0xFFDFDFC2) : const Color(0xFF3D3E36);
     final inputBorderColor =
-        isLight ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
-    final onSurfaceColor = isLight ? const Color(0xFF0F172A) : Colors.white;
+        isLight ? const Color(0xFFC9C9AA) : const Color(0xFF4B4D43);
+    final onSurfaceColor = isLight ? AppColors.charcoal : AppColors.beige;
     final mutedColor =
-        isLight ? const Color(0xFF64748B) : const Color(0xFF94A3B8);
+        isLight ? const Color(0xFF636459) : const Color(0xFFC0C0A8);
 
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: AppColors.primary,
+      seedColor: AppColors.charcoal,
       brightness: brightness,
       primary: primaryColor,
       secondary: secondaryColor,
       tertiary: tertiaryColor,
       surface: surfaceBg,
     ).copyWith(
+      primary: primaryColor,
+      onPrimary: onPrimaryColor,
+      secondary: secondaryColor,
       surface: surfaceBg,
+      onSurface: onSurfaceColor,
+      onSurfaceVariant: mutedColor,
       surfaceContainerLowest: isLight ? Colors.white : AppColors.darkBackground,
-      surfaceContainerLow: isLight ? const Color(0xFFF8FAFC) : AppColors.darkSurface,
+      surfaceContainerLow: isLight ? const Color(0xFFFAF9E8) : AppColors.darkSurface,
       surfaceContainer: surfaceBg,
       surfaceContainerHigh: surfaceHigh,
       surfaceContainerHighest: surfaceHighest,
       primaryContainer:
-          isLight ? AppColors.primaryContainer : const Color(0xFF1E3A5F),
+          isLight ? AppColors.primaryContainer : AppColors.charcoal,
+      onPrimaryContainer: isLight ? AppColors.charcoal : AppColors.beige,
       secondaryContainer:
           isLight ? AppColors.secondaryContainer : const Color(0xFF064E3B),
       outlineVariant: borderColor,
@@ -118,9 +125,9 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor:
-            isLight ? const Color(0xFF0F172A) : AppColors.darkSurfaceVariant,
+            isLight ? AppColors.charcoal : AppColors.darkSurfaceVariant,
         contentTextStyle: const TextStyle(
-          color: Colors.white,
+          color: AppColors.beige,
           fontWeight: FontWeight.w500,
           fontSize: 13.5,
         ),
@@ -129,15 +136,15 @@ class AppTheme {
         ),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: isLight ? AppColors.primary : const Color(0xFF3B82F6),
-        foregroundColor: Colors.white,
+        backgroundColor: primaryColor,
+        foregroundColor: onPrimaryColor,
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: surfaceBg,
         selectedColor:
-            isLight ? AppColors.primary.withValues(alpha: 0.14) : const Color(0xFF1E3A5F),
+            isLight ? AppColors.charcoal.withValues(alpha: 0.14) : AppColors.charcoal,
         side: BorderSide(color: borderColor),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         labelStyle: TextStyle(
@@ -163,7 +170,9 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isLight ? Colors.white : AppColors.darkSurfaceVariant,
+        fillColor: isLight ? const Color(0xFFF6F6E4) : AppColors.darkSurfaceVariant,
+        prefixIconColor: mutedColor,
+        suffixIconColor: mutedColor,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: inputBorderColor),
@@ -176,7 +185,15 @@ class AppTheme {
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: primaryColor, width: 1.8),
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.expense, width: 1.2),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.expense, width: 1.8),
+        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -207,7 +224,7 @@ class AppTheme {
         backgroundColor: surfaceBg,
         surfaceTintColor: Colors.transparent,
         indicatorColor:
-            isLight ? AppColors.primary.withValues(alpha: 0.12) : const Color(0xFF1E3A5F),
+            isLight ? AppColors.charcoal.withValues(alpha: 0.13) : AppColors.charcoal,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),

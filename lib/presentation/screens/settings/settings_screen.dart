@@ -49,14 +49,17 @@ class SettingsScreen extends ConsumerWidget {
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF0F4C81), Color(0xFF1D4ED8)],
+                      colors: [
+                        AppColors.charcoal,
+                        AppColors.charcoalWarm,
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF0F4C81).withValues(alpha: 0.24),
+                        color: AppColors.charcoal.withValues(alpha: 0.24),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -172,7 +175,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     leading: const IconBadge(
                       icon: Icons.cloud_upload_rounded,
-                      color: Color(0xFF2563EB),
+                      color: AppColors.charcoal,
                     ),
                     title: const Text(
                       'Cloud Backup',
@@ -187,7 +190,7 @@ class SettingsScreen extends ConsumerWidget {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withValues(alpha: 0.10),
+                        color: AppColors.charcoal.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Row(
@@ -196,7 +199,7 @@ class SettingsScreen extends ConsumerWidget {
                           Icon(
                             Icons.play_arrow_rounded,
                             size: 16,
-                            color: Color(0xFF2563EB),
+                            color: AppColors.charcoal,
                           ),
                           SizedBox(width: 2),
                           Text(
@@ -204,7 +207,7 @@ class SettingsScreen extends ConsumerWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF2563EB),
+                              color: AppColors.charcoal,
                             ),
                           ),
                         ],
@@ -229,7 +232,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     leading: const IconBadge(
                       icon: Icons.sync_rounded,
-                      color: Color(0xFF0EA5E9),
+                      color: AppColors.charcoalWarm,
                     ),
                     title: const Text(
                       'Sync Status',
@@ -256,7 +259,7 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     leading: const IconBadge(
                       icon: Icons.pie_chart_rounded,
-                      color: Color(0xFF7C3AED),
+                      color: AppColors.charcoal,
                     ),
                     title: const Text(
                       'Smart Storage Manager',
@@ -321,7 +324,7 @@ class SettingsScreen extends ConsumerWidget {
                       children: [
                         const IconBadge(
                           icon: Icons.brightness_6_rounded,
-                          color: Color(0xFFF59E0B),
+                          color: AppColors.warning,
                         ),
                         const SizedBox(width: 14),
                         Expanded(

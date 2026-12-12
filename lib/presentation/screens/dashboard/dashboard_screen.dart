@@ -80,18 +80,25 @@ class DashboardScreen extends ConsumerWidget {
               icon: Badge(
                 isLabelVisible: s.pendingCount > 0,
                 label: Text('${s.pendingCount}'),
-                child: const Icon(Icons.cloud_sync_outlined),
+                child: Icon(
+                  s.pendingCount == 0
+                      ? Icons.cloud_done_rounded
+                      : Icons.cloud_sync_rounded,
+                ),
               ),
             ),
             loading: () => const SizedBox.shrink(),
             error: (_, _) => const SizedBox.shrink(),
           ),
-          IconButton(
-            tooltip: 'New Invoice',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const InvoiceFormScreen()),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton.filledTonal(
+              tooltip: 'New Invoice',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const InvoiceFormScreen()),
+              ),
+              icon: const Icon(Icons.add_rounded),
             ),
-            icon: const Icon(Icons.add_circle_outline),
           ),
         ],
       ),
@@ -174,44 +181,105 @@ class _DashboardBody extends StatelessWidget {
       children: [
         // Hero Net Profit Banner
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isProfitPositive
-                  ? [const Color(0xFF0F4C81), const Color(0xFF0E9F6E)]
-                  : [const Color(0xFF7F1D1D), const Color(0xFFDC2626)],
+                  ? const [
+                      AppColors.charcoal,
+                      AppColors.charcoalWarm,
+                    ]
+                  : const [
+                      Color(0xFF6E2620),
+                      AppColors.expense,
+                    ],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: (isProfitPositive ? AppColors.charcoal : AppColors.expense)
+                    .withValues(alpha: 0.24),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Net Profit (Selected Period)',
-                style: TextStyle(color: Colors.white70, fontSize: 13),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.beige.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: AppColors.beige.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.auto_graph_rounded,
+                          color: AppColors.beige,
+                          size: 14,
+                        ),
+                        SizedBox(width: 6),
+                        Text(
+                          'NET PROFIT • PERIOD',
+                          style: TextStyle(
+                            color: AppColors.beige,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    isProfitPositive
+                        ? Icons.trending_up_rounded
+                        : Icons.trending_down_rounded,
+                    color: isProfitPositive
+                        ? const Color(0xFF9BD1A6)
+                        : Colors.white70,
+                    size: 22,
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 10),
               Text(
                 Formatters.currency(summary.netProfit),
                 style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
+                  color: AppColors.beige,
+                  fontSize: 30,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -0.6,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Row(
                 children: [
                   Expanded(
                     child: _HeroMetric(
+                      icon: Icons.arrow_upward_rounded,
                       label: 'Completed Revenue',
                       value: Formatters.currency(summary.totalRevenue),
                     ),
                   ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: _HeroMetric(
+                      icon: Icons.arrow_downward_rounded,
                       label: 'Total Expenses',
                       value: Formatters.currency(summary.totalExpenses),
                     ),
@@ -240,36 +308,36 @@ class _DashboardBody extends StatelessWidget {
                   title: 'Monthly Revenue',
                   value: Formatters.compactCurrency(summary.totalRevenue),
                   subtitle: 'Completed invoices',
-                  icon: Icons.trending_up_rounded,
+                  icon: Icons.account_balance_wallet_rounded,
                   color: AppColors.profit,
                 ),
                 SummaryCard(
                   title: 'Total Expenses',
                   value: Formatters.compactCurrency(summary.totalExpenses),
                   subtitle: 'All fleet costs',
-                  icon: Icons.receipt_long_rounded,
+                  icon: Icons.payments_rounded,
                   color: AppColors.expense,
                 ),
                 SummaryCard(
                   title: 'Pending Payments',
                   value: Formatters.compactCurrency(summary.pendingPaymentsAmount),
                   subtitle: '${summary.pendingPaymentsCount} unpaid invoice(s)',
-                  icon: Icons.pending_actions_rounded,
+                  icon: Icons.hourglass_top_rounded,
                   color: AppColors.warning,
                 ),
                 SummaryCard(
                   title: 'Total Invoices',
                   value: '${summary.totalInvoices}',
                   subtitle: 'In selected period',
-                  icon: Icons.description_rounded,
-                  color: AppColors.info,
+                  icon: Icons.receipt_long_rounded,
+                  color: AppColors.charcoal,
                 ),
                 SummaryCard(
                   title: 'Total Vehicles',
                   value: '${summary.totalVehicles}',
                   subtitle: 'Registered fleet',
-                  icon: Icons.local_shipping_rounded,
-                  color: AppColors.primary,
+                  icon: Icons.directions_car_filled_rounded,
+                  color: AppColors.charcoalWarm,
                 ),
                 SummaryCard(
                   title: 'Net Margin',
@@ -277,8 +345,8 @@ class _DashboardBody extends StatelessWidget {
                       ? '${((summary.netProfit / summary.totalRevenue) * 100).toStringAsFixed(1)}%'
                       : '0.0%',
                   subtitle: 'Profitability ratio',
-                  icon: Icons.pie_chart_rounded,
-                  color: AppColors.secondary,
+                  icon: Icons.donut_large_rounded,
+                  color: AppColors.profit,
                 ),
               ],
             );
@@ -433,26 +501,54 @@ class _DashboardBody extends StatelessWidget {
 }
 
 class _HeroMetric extends StatelessWidget {
+  final IconData icon;
   final String label;
   final String value;
-  const _HeroMetric({required this.label, required this.value});
+  const _HeroMetric({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 12, color: Colors.white70),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 3),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

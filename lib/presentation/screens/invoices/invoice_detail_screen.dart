@@ -43,13 +43,23 @@ class InvoiceDetailScreen extends ConsumerWidget {
   }
 
   Future<String> _resolvePdfFolderPath(WidgetRef ref) async {
-    if (invoice.pdfPath != null && invoice.pdfPath!.isNotEmpty) {
-      return File(invoice.pdfPath!).parent.path;
+    final stored = invoice.pdfPath;
+    if (stored != null && stored.isNotEmpty) {
+      final parentPath = File(stored).parent.path;
+      final isRelocatedIosContainer =
+          stored.contains('/Containers/Data/Application/') &&
+          !File(stored).existsSync();
+      if (!isRelocatedIosContainer) {
+        return parentPath;
+      }
     }
     try {
       final dir = await ref.read(pdfServiceProvider).getPdfDirectory(invoice.userId);
       return dir.path;
     } catch (_) {
+      if (stored != null && stored.isNotEmpty) {
+        return File(stored).parent.path;
+      }
       return 'Documents/quickbill_pdfs/${invoice.userId}';
     }
   }
@@ -249,7 +259,7 @@ class InvoiceDetailScreen extends ConsumerWidget {
                 onTap: () => _openOrCopyPdfFolder(context, ref),
                 leading: const IconBadge(
                   icon: Icons.folder_rounded,
-                  color: Color(0xFFD97706),
+                  color: AppColors.warning,
                 ),
                 title: const Text(
                   'Local PDF Storage',

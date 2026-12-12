@@ -337,7 +337,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                 title: 'Invoice & Schedule',
                 subtitle: 'Invoice number and trip schedule',
                 icon: Icons.receipt_long_rounded,
-                color: const Color(0xFF3B82F6),
+                color: AppColors.charcoal,
                 children: [
                   // Invoice Number Box with Auto-Assigned Pill
                   Container(
@@ -350,7 +350,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                       children: [
                         const IconBadge(
                           icon: Icons.tag_rounded,
-                          color: Color(0xFF3B82F6),
+                          color: AppColors.charcoal,
                           size: 18,
                           padding: 8,
                           borderRadius: 10,
@@ -391,10 +391,10 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                             vertical: 5,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                            color: AppColors.warning.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                              color: AppColors.warning.withValues(alpha: 0.45),
                             ),
                           ),
                           child: const Row(
@@ -403,7 +403,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                               Icon(
                                 Icons.auto_awesome_rounded,
                                 size: 13,
-                                color: Color(0xFFD97706),
+                                color: AppColors.warning,
                               ),
                               SizedBox(width: 4),
                               Text(
@@ -411,7 +411,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
-                                  color: Color(0xFFD97706),
+                                  color: AppColors.warning,
                                 ),
                               ),
                             ],
@@ -525,7 +525,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                 title: 'Client & Passenger',
                 subtitle: 'Billed party and passenger details',
                 icon: Icons.person_outline_rounded,
-                color: const Color(0xFF4F46E5),
+                color: AppColors.charcoalWarm,
                 children: [
                   TextFormField(
                     controller: _customerNameCtrl,
@@ -695,7 +695,7 @@ class _InvoiceFormScreenState extends ConsumerState<InvoiceFormScreen> {
                 title: 'Fare & Duty Breakdown',
                 subtitle: 'Select duty type and enter billing items',
                 icon: Icons.payments_outlined,
-                color: const Color(0xFF2563EB),
+                color: AppColors.charcoal,
                 children: [
                   Text(
                     'Select Duty Type',

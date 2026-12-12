@@ -37,19 +37,19 @@ class ExpensesScreen extends ConsumerWidget {
   Color _categoryColor(String category) {
     switch (category) {
       case 'Fuel':
-        return const Color(0xFFEA580C);
+        return const Color(0xFFB85C2A);
       case 'Driver Salary':
-        return const Color(0xFF2563EB);
+        return AppColors.charcoal;
       case 'Vehicle Maintenance':
-        return const Color(0xFF7C3AED);
+        return AppColors.charcoalWarm;
       case 'Vehicle Repair':
         return AppColors.expense;
       case 'Insurance':
-        return const Color(0xFF059669);
+        return AppColors.profit;
       case 'Toll':
-        return const Color(0xFFD97706);
+        return AppColors.warning;
       default:
-        return const Color(0xFF475569);
+        return const Color(0xFF6E7064);
     }
   }
 
@@ -108,7 +108,7 @@ class ExpensesScreen extends ConsumerWidget {
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const ExpenseFormScreen()),
         ),
-        icon: const Icon(Icons.add),
+        icon: const Icon(Icons.add_rounded),
         label: const Text('Add Expense'),
       ),
       body: ResponsiveConstrained(
@@ -203,10 +203,23 @@ class ExpensesScreen extends ConsumerWidget {
                     if (index == 0) {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: Card(
-                          color: AppColors.expense.withValues(alpha: 0.08),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.expense.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: AppColors.expense.withValues(alpha: 0.22),
+                            ),
+                          ),
                           child: ListTile(
-                            title: const Text('Filtered Total Expenses'),
+                            leading: const IconBadge(
+                              icon: Icons.account_balance_wallet_rounded,
+                              color: AppColors.expense,
+                            ),
+                            title: const Text(
+                              'Filtered Total Expenses',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
                             subtitle: filter.hasDateRange
                                 ? Text(
                                     '${Formatters.date(filter.startDate!)} – ${Formatters.date(filter.endDate!)}',

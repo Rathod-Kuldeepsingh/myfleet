@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import '../../domain/entities/vehicle.dart';
 
 class SyncBadge extends StatelessWidget {
@@ -12,28 +13,29 @@ class SyncBadge extends StatelessWidget {
     IconData icon;
     switch (state) {
       case SyncState.synced:
-        color = const Color(0xFF059669);
-        icon = Icons.cloud_done_outlined;
+        color = AppColors.profit;
+        icon = Icons.cloud_done_rounded;
         break;
       case SyncState.syncing:
-        color = const Color(0xFF2563EB);
-        icon = Icons.sync;
+        color = AppColors.charcoal;
+        icon = Icons.sync_rounded;
         break;
       case SyncState.failed:
-        color = const Color(0xFFDC2626);
-        icon = Icons.cloud_off_outlined;
+        color = AppColors.expense;
+        icon = Icons.cloud_off_rounded;
         break;
       case SyncState.pending:
-        color = const Color(0xFFD97706);
-        icon = Icons.cloud_upload_outlined;
+        color = AppColors.warning;
+        icon = Icons.cloud_upload_rounded;
         break;
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

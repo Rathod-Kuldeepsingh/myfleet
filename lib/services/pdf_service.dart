@@ -36,6 +36,12 @@ class SignatureConfig {
 }
 
 class PdfService {
+  final Future<Directory> Function() _documentsDirectoryProvider;
+
+  PdfService({Future<Directory> Function()? documentsDirectoryProvider})
+      : _documentsDirectoryProvider =
+            documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
+
   static final _navy = PdfColor.fromHex('#1A3256');
   static final _gold = PdfColor.fromHex('#D97706');
   static final _goldLight = PdfColor.fromHex('#FFFBEB');
@@ -87,7 +93,7 @@ class PdfService {
   }
 
   Future<Directory> getPdfDirectory(String userId) async {
-    final docs = await getApplicationDocumentsDirectory();
+    final docs = await _documentsDirectoryProvider();
     final dir = Directory(p.join(docs.path, AppConstants.pdfFolderName, userId));
     if (!await dir.exists()) {
       await dir.create(recursive: true);
@@ -96,7 +102,7 @@ class PdfService {
   }
 
   Future<Directory> getArchiveDirectory(String userId) async {
-    final docs = await getApplicationDocumentsDirectory();
+    final docs = await _documentsDirectoryProvider();
     final dir = Directory(p.join(docs.path, AppConstants.archiveFolderName, userId));
     if (!await dir.exists()) {
       await dir.create(recursive: true);
@@ -1060,6 +1066,50 @@ class PdfService {
     final file = File(filePath);
     await file.writeAsBytes(bytes, flush: true);
     return (path: file.path, sizeBytes: bytes.length);
+  }
+
+  /// Resolves an invoice PDF on disk even if iOS changed the app sandbox container UUID.
+  Future<File?> resolveInvoicePdfFile(
+    String userId,
+    String invoiceId, {
+    String? storedPath,
+    String? invoiceNumber,
+  }) async {
+    if (storedPath != null && storedPath.isNotEmpty) {
+      final direct = File(storedPath);
+      if (await direct.exists()) {
+        return direct;
+      }
+    }
+
+    try {
+      final dir = await getPdfDirectory(userId);
+      if (storedPath != null && storedPath.isNotEmpty) {
+        final byBasename = File(p.join(dir.path, p.basename(storedPath)));
+        if (await byBasename.exists()) {
+          return byBasename;
+        }
+      }
+      if (invoiceNumber != null && invoiceNumber.isNotEmpty) {
+        final safeName = invoiceNumber.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        final byInvoiceNum = File(p.join(dir.path, '${safeName}_$invoiceId.pdf'));
+        if (await byInvoiceNum.exists()) {
+          return byInvoiceNum;
+        }
+      }
+      if (await dir.exists()) {
+        await for (final entity in dir.list()) {
+          if (entity is File &&
+              (entity.path.endsWith('_$invoiceId.pdf') ||
+                  p.basename(entity.path) == '$invoiceId.pdf')) {
+            return entity;
+          }
+        }
+      }
+    } catch (_) {
+      // Safe fallback when path_provider is unavailable in unit tests.
+    }
+    return null;
   }
 
   /// Deletes the local PDF file(s) associated with an invoice from device storage.

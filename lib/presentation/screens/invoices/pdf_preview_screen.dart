@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:open_file/open_file.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../domain/entities/invoice.dart';
 import '../../../services/pdf_service.dart';
@@ -124,7 +125,7 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
                 title: const Text('Name Format (Recommended)'),
                 subtitle: const Text('Shows signatory name above divider line'),
                 trailing: current.mode == SignatureDisplayMode.name
-                    ? const Icon(Icons.check_circle_rounded, color: Colors.blue)
+                    ? const Icon(Icons.check_circle_rounded, color: AppColors.profit)
                     : null,
                 onTap: () => Navigator.of(sheetCtx).pop(SignatureDisplayMode.name),
               ),
@@ -134,7 +135,7 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
                   title: const Text('Drawn Signature'),
                   subtitle: const Text('Uses saved signature drawing from Profile'),
                   trailing: current.mode == SignatureDisplayMode.drawn
-                      ? const Icon(Icons.check_circle_rounded, color: Colors.blue)
+                      ? const Icon(Icons.check_circle_rounded, color: AppColors.profit)
                       : null,
                   onTap: () => Navigator.of(sheetCtx).pop(SignatureDisplayMode.drawn),
                 ),
@@ -143,7 +144,7 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
                 title: const Text('Nothing (Blank Line)'),
                 subtitle: const Text('Leaves blank space above divider for manual sign'),
                 trailing: current.mode == SignatureDisplayMode.none
-                    ? const Icon(Icons.check_circle_rounded, color: Colors.blue)
+                    ? const Icon(Icons.check_circle_rounded, color: AppColors.profit)
                     : null,
                 onTap: () => Navigator.of(sheetCtx).pop(SignatureDisplayMode.none),
               ),
@@ -221,8 +222,8 @@ class _PdfPreviewScreenState extends ConsumerState<PdfPreviewScreen> {
   @override
   Widget build(BuildContext context) {
     final inv = widget.invoice;
-    const canvasBg = Color(0xFF0F172A);
-    const surfaceSlate = Color(0xFF1E293B);
+    const canvasBg = AppColors.darkBackground;
+    const surfaceSlate = AppColors.darkSurface;
 
     return Scaffold(
       backgroundColor: canvasBg,

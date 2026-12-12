@@ -27,11 +27,14 @@ class InvoicesScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Invoices'),
         actions: [
-          IconButton(
-            tooltip: 'Create Invoice',
-            icon: const Icon(Icons.add),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const InvoiceFormScreen()),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton.filledTonal(
+              tooltip: 'Create Invoice',
+              icon: const Icon(Icons.add_rounded),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const InvoiceFormScreen()),
+              ),
             ),
           ),
         ],
@@ -41,7 +44,7 @@ class InvoicesScreen extends ConsumerWidget {
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const InvoiceFormScreen()),
         ),
-        icon: const Icon(Icons.receipt_long),
+        icon: const Icon(Icons.receipt_long_rounded),
         label: const Text('New Invoice'),
       ),
       body: ResponsiveConstrained(
@@ -57,7 +60,7 @@ class InvoicesScreen extends ConsumerWidget {
               child: TextField(
               decoration: const InputDecoration(
                 hintText: 'Search by invoice #, customer, guest, or vehicle...',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: Icon(Icons.search_rounded),
               ),
               onChanged: (v) {
                 ref.read(invoiceFilterProvider.notifier).state =
@@ -167,21 +170,27 @@ class InvoicesScreen extends ConsumerWidget {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
+                                    horizontal: 9,
+                                    vertical: 3,
                                   ),
                                   decoration: BoxDecoration(
                                     color: (isCompleted
                                             ? AppColors.profit
                                             : AppColors.warning)
-                                        .withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(12),
+                                        .withValues(alpha: 0.11),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: (isCompleted
+                                              ? AppColors.profit
+                                              : AppColors.warning)
+                                          .withValues(alpha: 0.25),
+                                    ),
                                   ),
                                   child: Text(
                                     inv.paymentStatus,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                       color: isCompleted
                                           ? AppColors.profit
                                           : AppColors.warning,
@@ -190,10 +199,37 @@ class InvoicesScreen extends ConsumerWidget {
                                 ),
                                 SyncBadge(state: inv.syncStatus),
                                 if (inv.pdfPath != null)
-                                  const Icon(
-                                    Icons.picture_as_pdf_rounded,
-                                    size: 16,
-                                    color: Colors.redAccent,
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.expense.withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: AppColors.expense.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.picture_as_pdf_rounded,
+                                          size: 12,
+                                          color: AppColors.expense,
+                                        ),
+                                        SizedBox(width: 3),
+                                        Text(
+                                          'PDF',
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.expense,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                               ],
                             ),
